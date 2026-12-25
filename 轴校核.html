@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轴强度校核</title>
+<meta name="author" content="AAA-093, Xiaoyuan131">
+<!--
+MIT License
+
+Copyright (c) 2026 AAA-093 and Xiaoyuan131
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+:root{--ink:#1c2733;--mute:#5d6b7a;--line:#d3dae1;--bg:#eef1f4;--card:#fff;--accent:#1457a8;--soft:#e4edf8;--ok:#1b7440;--bad:#b3261e;--serif:"Times New Roman","Liberation Serif","SimSun","Songti SC","Noto Serif CJK SC",serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;white-space:nowrap}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+header{display:flex;gap:8px;align-items:center;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 6px 0 0}header #title{flex:1 1 160px;max-width:320px}header .sp{flex:1}
+input,select{border:1px solid var(--line);border-radius:5px;padding:4px 7px;background:#fff;min-width:0}
+main{flex:1;min-height:0;display:grid;grid-template-columns:172px minmax(0,1fr) 348px}
+#pal,#side{background:#fff;overflow:auto;padding:12px}#pal{border-right:1px solid var(--line)}#side{border-left:1px solid var(--line);padding-top:0}
+h2{font-size:13px;margin:14px 0 6px;color:var(--mute);font-weight:600}#pal h2:first-child{margin-top:0}
+.tool{display:flex;align-items:center;gap:9px;width:100%;padding:5px 8px;margin-bottom:5px;cursor:grab;touch-action:none;user-select:none;text-align:left}.tool svg{width:30px;height:30px;flex:none;pointer-events:none}
+.hint{font-size:12px;color:var(--mute);margin:6px 0}
+#work{overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:6px}
+.sheet svg{display:block}#canvas.over{outline:2px dashed var(--accent);outline-offset:-2px}
+.cap,.setting,.mode{display:flex;align-items:center;gap:8px}
+.cap,.mode{flex-wrap:wrap;gap:8px 16px;color:var(--mute);font-size:13px}
+.cap{padding:10px 12px 0}.cap b,.mode b{color:var(--ink);font-size:14px}
+.mode{padding:2px}.sheet .direction{margin-left:auto}
+.mode .sw button{font-size:14px;padding:4px 14px}
+.direction .sw button{padding:2px 8px}
+.setting{white-space:nowrap}.setting label{cursor:pointer}
+#canvas svg{touch-action:pan-y}#canvas .item{cursor:ew-resize}#canvas .item:hover,#canvas .item.sel{color:var(--accent)}.item:focus{outline:none;color:var(--accent)}#canvas [data-seg]{cursor:pointer}#canvas [data-seg]:hover{fill:var(--soft)}
+#msg{padding:9px 13px;border-radius:6px;background:#fdecea;color:var(--bad);border:1px solid #f3c4bf}#msg button{margin-left:8px;color:var(--ink)}
+#ghost{position:fixed;z-index:9;pointer-events:none;background:var(--accent);color:#fff;border-radius:5px;padding:3px 9px;transform:translate(12px,12px);font-size:13px}
+.tabs{position:sticky;top:0;background:#fff;display:flex;border-bottom:1px solid var(--line);margin:0 -12px 4px;padding:6px 8px 0;z-index:2}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;flex:1;padding:6px 4px}.tabs button[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.f{display:grid;grid-template-columns:104px 1fr 46px;align-items:center;gap:6px;margin:5px 0}.f span.u{color:var(--mute);font-size:12px}.f input,.f select{width:100%}.f.w select,.f.w input{grid-column:2/4}
+input:invalid,input.bad{border-color:var(--bad)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 6px 110px}.chips button{padding:1px 7px;font-size:12px}
+table.g{width:100%;border-collapse:collapse;font-size:13px}table.g th{font-weight:500;color:var(--mute);font-size:12px;text-align:left;padding:2px}table.g td{padding:2px}table.g input{width:100%;padding:3px 4px}table.g .x{padding:2px 7px;color:var(--mute)}
+label.c{display:flex;gap:7px;align-items:center;margin:4px 0}label.c input{width:auto}
+.chk{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:7px 0}.chk div{display:flex;justify-content:space-between}.chk .v{font:18px var(--serif)}.chk .r{font-weight:600}.ok{color:var(--ok)}.no{color:var(--bad)}
+.bar{height:4px;background:var(--bg);border-radius:2px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:currentColor}
+.num{font-family:var(--serif);font-size:15px;text-align:right}
+dialog{border:0;border-radius:8px;padding:0;width:min(1000px,96vw);height:94vh;background:var(--bg)}dialog::backdrop{background:#0d1722aa}
+dialog[open]{display:flex;flex-direction:column}.dh{display:flex;gap:8px;align-items:center;padding:9px 14px;background:#fff;border-bottom:1px solid var(--line)}.dh{flex-wrap:wrap}.dh>b{flex:1 0 auto}.tip{margin:0;padding:7px 14px;font-size:13px;color:var(--mute);background:#fff;border-bottom:1px solid var(--line)}
+.sw{display:inline-flex}.sw button{border-radius:0;padding:2px 10px;font-size:13px}.sw button:first-child{border-radius:5px 0 0 5px}.sw button:last-child{border-radius:0 5px 5px 0;margin-left:-1px}button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600;position:relative}
+.ft{display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;font:12.5px system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--mute);background:#f5f7f9;border-radius:5px;padding:5px 8px;margin-bottom:6px}.ft button{padding:1px 8px;font-size:12px}.ft input{width:90px;vertical-align:middle;padding:0}.fs{display:inline-block}
+#editor,#properties,#pens,#editor button,#editor label{display:flex;align-items:center;gap:5px}
+#editor{gap:12px;color:var(--ink);min-height:46px;flex:none;flex-wrap:wrap}#editor button,#editor select,#editor input{padding:3px 7px}
+#pens button{border-color:transparent}#pens button:hover,#pens button[aria-pressed=true]{border-color:var(--accent)}
+#pens svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#properties{flex:1;flex-wrap:wrap;gap:9px;padding-left:12px;border-left:1px solid var(--line)}
+#editor input[type=color]{width:30px;height:28px;padding:1px 3px;cursor:pointer}
+#markText{flex:1;min-width:128px;max-width:310px}#markHint{color:var(--mute)}
+.fs [data-l],.fs [data-mark]{cursor:move;touch-action:none;user-select:none;outline:none}
+.fs text:hover,.fs text.on,.fs text:focus-visible,.fs g[data-mark]:focus-visible{outline:1px dashed var(--accent);outline-offset:2px}
+.fs [data-end]{cursor:crosshair;touch-action:none;fill:white;stroke:var(--accent);stroke-width:1.5}
+.fs g[data-mark]:hover{outline:1px dashed var(--accent);outline-offset:2px}
+#rep.drawing .fs svg,#rep.drawing .fs svg *{cursor:crosshair;touch-action:none;user-select:none}
+#rep.drawing .fs svg{outline:1px dashed #94b4d9;outline-offset:3px}
+#rep{overflow:auto;padding:18px}
+.page{background:#fff;max-width:760px;margin:auto;padding:52px 56px;font:15px/1.75 var(--serif);color:#000}
+.page h1{font:700 24px/1.4 "SimHei","Heiti SC",sans-serif;text-align:center}.page h2{font:700 18px "SimHei","Heiti SC",sans-serif;color:#000;margin:24px 0 8px}.page h3{font:700 16px "SimHei","Heiti SC",sans-serif;margin:14px 0 6px}
+.page p{margin:4px 0;text-indent:2em}.page math{text-indent:0;font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math}.eq{overflow-x:auto;overflow-y:hidden;padding:4px 0;text-align:center}
+.page figure{margin:14px 0;text-align:center}.page figure svg{display:block;width:100%;height:auto}.page figcaption,.page caption{font-size:13px;padding:4px}
+.page table{border-collapse:collapse;width:100%;font-size:13px;border-top:1.6px solid #000;border-bottom:1.6px solid #000;margin:8px 0}.page th{border-bottom:.8px solid #000;font-weight:400}.page td,.page th{padding:3px 4px;text-align:center}
+.tw{overflow-x:auto}
+@media(max-width:1000px){body{height:auto}main{display:block}#pal{border:0;display:flex;flex-wrap:wrap;gap:5px}#pal h2,#pal .hint{width:100%;margin:2px 0}.tool{width:auto;margin:0}#side{border:0;border-top:1px solid var(--line)}.page{padding:24px 18px}}
+@media(max-width:950px){
+  #editor{gap:5px}#properties,#markHint{flex-basis:100%;padding:0;border:0;min-height:30px}
+  #pens{flex-wrap:wrap}#editor button{padding:3px 6px}
+  .dh,.tip{gap:5px 8px;padding:6px 10px}
+}
+@media(max-width:490px){
+  #pens svg{display:none}#properties{gap:5px}#editor button{padding:3px 5px}
+  #markText{min-width:100%}#editor{font-size:12px}#rep{padding:6px}.page{padding:14px 8px}
+  .dh,.tip{font-size:12px}.dh button{padding:3px 6px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>轴强度校核</h1><input id="title" aria-label="报告标题">
+  <select id="ex" aria-label="载入示例"><option value="">载入示例…</option></select>
+  <button id="undo" title="Ctrl+Z">撤销</button><button id="redo" title="Ctrl+Shift+Z">重做</button>
+  <span class="sp"></span>
+  <button id="open">打开</button><button id="save">保存</button><button id="new">清空</button>
+  <button id="report" class="main">生成核验报告</button><input id="file" type="file" accept=".json" hidden>
+</header>
+<main>
+  <nav id="pal" aria-label="工具栏"></nav>
+  <section id="work">
+    <div class="mode">
+      <div class="setting"><b>校核风格</b><span class="sw" role="group" aria-label="校核风格"><button data-style="mechanics">材料力学</button><button data-style="design">机械设计</button></span></div>
+      <span id="styleNote"></span>
+    </div>
+    <div id="msg" role="alert" hidden></div>
+    <div class="sheet">
+      <div class="cap">
+        <div class="setting"><b>轴与载荷</b><span class="sw" role="group" aria-label="显示形态"><button data-view="full">完整</button><button data-view="simple">简化</button></span></div>
+        <div class="setting direction" data-direction="yPositive">y 轴正向</div>
+      </div>
+      <div id="canvas"></div>
+    </div>
+    <div class="sheet">
+      <div class="cap">
+        <div class="setting"><b>内力图</b><label><input type="checkbox" id="shear"> 显示剪力图</label></div>
+        <div class="setting direction" data-direction="diagramPositive">纵轴正向</div>
+      </div>
+      <div id="diag"></div>
+    </div>
+  </section>
+  <aside id="side"><div class="tabs" role="tablist"></div><div id="panel"></div></aside>
+</main>
+<div id="ghost" hidden></div>
+<dialog id="dlg">
+  <div class="dh"><b>核验报告预览</b><span>计算过程</span><span class="sw" role="group" aria-label="计算过程"><button data-detail="0">简要</button><button data-detail="1">详细（逐步代入）</button></span><label>受力图 <select id="rview"><option value="full">完整</option><option value="simple">简化</option></select></label><label>图中字号 <select id="rfs"><option value="0.9">小</option><option value="1">标准</option><option value="1.15">大</option><option value="1.3">特大</option></select></label><button id="rundo">撤销</button><button id="rredo">重做</button><button id="dl" class="main">导出 Word</button><button id="close">关闭</button></div>
+  <div class="cap tip">
+    <div class="setting direction" data-direction="yPositive">轴图 y 轴正向</div>
+    <div class="setting direction" data-direction="diagramPositive">内力图纵轴正向</div>
+    <span id="figHint">图 2、图 3：箭头表示力的实际方向，数值只标大小。</span>
+  </div>
+  <div id="editor" class="tip">
+    <div id="pens" role="group" aria-label="图中标注"></div>
+    <span id="markHint" role="status"></span>
+    <div id="properties" hidden>
+      <input id="markText" aria-label="标注文字" title="用 *斜体* 和 _下标_ 排版，回车完成" autocomplete="off" maxlength="100">
+      <label id="sizeField">字号<select data-prop="size"><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>16</option><option>18</option><option>20</option><option>24</option></select></label>
+      <label id="widthField">线宽<select data-prop="width"><option>1</option><option>1.5</option><option>2</option><option>3</option></select></label>
+      <label id="dashField"><input type="checkbox" data-prop="dash">虚线</label>
+      <button id="reverse">反转箭头</button>
+      <input type="color" data-prop="color" aria-label="标注颜色" title="标注颜色">
+      <button id="resetLabel">还原文字</button>
+      <button id="deleteMark">删除</button>
+      <button id="finishMark">完成</button>
+    </div>
+  </div>
+  <div id="rep"></div>
+</dialog>
+<script>'use strict';
+const $m = {};
+$m.tables = (() => {
+
+// 材料与疲劳系数表。来源：机械设计手册（mechtool.cn 所载“轴的强度”各表）、GB/T 1095。
+// sb σb, ss σs, s1 σ-1, t1 τ-1, p1 [σ-1]（MPa）；psi 为 ψσ，ψτ 取其一半。
+const MATERIALS = {
+  '45z': { name: '45 钢（正火，d≤100）', kind: 'carbon', sb: 590, ss: 295, s1: 255, t1: 140, p1: 55 },
+  '45t': { name: '45 钢（调质，d≤200）', kind: 'carbon', sb: 640, ss: 355, s1: 275, t1: 155, p1: 60 },
+  'Q235': { name: 'Q235A（热轧，d≤100）', kind: 'carbon', sb: 400, ss: 225, s1: 170, t1: 105, p1: 40 },
+  '40Cr': { name: '40Cr（调质，d≤100）', kind: 'alloy', sb: 735, ss: 540, s1: 355, t1: 200, p1: 70 },
+  '40CrNi': { name: '40CrNi（调质，d≤100）', kind: 'alloy', sb: 900, ss: 735, s1: 430, t1: 260, p1: 75 },
+  '38SiMnMo': { name: '38SiMnMo（调质，d≤100）', kind: 'alloy', sb: 735, ss: 590, s1: 365, t1: 210, p1: 70 },
+  '20Cr': { name: '20Cr（渗碳淬火回火，d≤60）', kind: 'alloy', sb: 640, ss: 390, s1: 305, t1: 160, p1: 60 },
+};
+
+const SB = [400, 500, 600, 700, 800, 900, 1000, 1200];
+const KEY = {
+  A: [1.51, 1.64, 1.76, 1.89, 2.01, 2.14, 2.26, 2.5],
+  B: [1.3, 1.38, 1.46, 1.54, 1.62, 1.69, 1.77, 1.92],
+  T: [1.2, 1.37, 1.54, 1.71, 1.88, 2.05, 2.22, 2.39],
+};
+const FIT = {
+  r6: [[2.05, 2.3, 2.52, 2.73, 2.96, 3.18, 3.41, 3.87], [1.55, 1.69, 1.82, 1.96, 2.09, 2.22, 2.36, 2.62]],
+  k6: [[1.55, 1.72, 1.89, 2.05, 2.22, 2.39, 2.56, 2.9], [1.25, 1.36, 1.46, 1.56, 1.65, 1.76, 1.86, 2.05]],
+  h6: [[1.33, 1.49, 1.64, 1.77, 1.92, 2.08, 2.22, 2.5], [1.14, 1.23, 1.31, 1.4, 1.49, 1.57, 1.66, 1.83]],
+};
+// 圆角：{ (D-d)/r: [[r/d, Kσ[8], Kτ[8]], ...] }
+const FILLET = {
+  2: [
+    [0.01, [1.34, 1.36, 1.38, 1.4, 1.41, 1.43, 1.45, 1.49], [1.26, 1.28, 1.29, 1.29, 1.3, 1.3, 1.31, 1.32]],
+    [0.02, [1.41, 1.44, 1.47, 1.49, 1.52, 1.54, 1.57, 1.62], [1.33, 1.35, 1.36, 1.37, 1.37, 1.38, 1.39, 1.42]],
+    [0.03, [1.59, 1.63, 1.67, 1.71, 1.76, 1.8, 1.84, 1.92], [1.39, 1.4, 1.42, 1.44, 1.45, 1.47, 1.48, 1.52]],
+    [0.05, [1.54, 1.59, 1.64, 1.69, 1.73, 1.78, 1.83, 1.93], [1.42, 1.43, 1.44, 1.46, 1.47, 1.5, 1.51, 1.54]],
+    [0.1, [1.38, 1.44, 1.5, 1.55, 1.61, 1.66, 1.72, 1.83], [1.37, 1.38, 1.39, 1.42, 1.43, 1.45, 1.46, 1.5]]],
+  4: [
+    [0.01, [1.51, 1.54, 1.57, 1.59, 1.62, 1.64, 1.67, 1.72], [1.37, 1.39, 1.4, 1.42, 1.43, 1.44, 1.46, 1.47]],
+    [0.02, [1.76, 1.81, 1.86, 1.91, 1.96, 2.01, 2.06, 2.16], [1.53, 1.55, 1.58, 1.59, 1.61, 1.62, 1.65, 1.68]],
+    [0.03, [1.76, 1.82, 1.88, 1.94, 1.99, 2.05, 2.11, 2.23], [1.52, 1.54, 1.57, 1.59, 1.61, 1.64, 1.66, 1.71]],
+    [0.05, [1.7, 1.76, 1.82, 1.88, 1.95, 2.01, 2.07, 2.19], [1.5, 1.53, 1.57, 1.59, 1.62, 1.65, 1.68, 1.74]]],
+  6: [
+    [0.01, [1.86, 1.9, 1.94, 1.99, 2.03, 2.08, 2.12, 2.21], [1.54, 1.57, 1.59, 1.61, 1.64, 1.66, 1.68, 1.73]],
+    [0.02, [1.9, 1.96, 2.02, 2.08, 2.13, 2.19, 2.25, 2.37], [1.59, 1.62, 1.66, 1.69, 1.72, 1.75, 1.79, 1.86]],
+    [0.03, [1.89, 1.96, 2.03, 2.1, 2.16, 2.23, 2.3, 2.44], [1.61, 1.65, 1.68, 1.72, 1.74, 1.77, 1.81, 1.88]]],
+  10: [
+    [0.01, [2.07, 2.12, 2.17, 2.23, 2.28, 2.34, 2.39, 2.5], [2.12, 2.18, 2.24, 2.3, 2.37, 2.42, 2.48, 2.6]],
+    [0.02, [2.09, 2.16, 2.23, 2.3, 2.38, 2.45, 2.52, 2.66], [2.03, 2.08, 2.12, 2.17, 2.22, 2.26, 2.31, 2.4]]],
+};
+const SIZE_D = [30, 40, 50, 60, 70, 80, 100, 120, 150, 500];
+const SIZE = {
+  carbon: [0.91, 0.88, 0.84, 0.81, 0.78, 0.75, 0.73, 0.7, 0.68, 0.6],
+  alloy: [0.83, 0.77, 0.73, 0.7, 0.68, 0.66, 0.64, 0.62, 0.6, 0.54],
+  tau: [0.89, 0.81, 0.78, 0.76, 0.74, 0.73, 0.72, 0.7, 0.68, 0.6],
+};
+const SURFACES = {
+  grind: ['磨削', [1, 1, 1]], turn: ['车削', [0.95, 0.9, 0.8]],
+  rough: ['粗车', [0.85, 0.8, 0.65]], raw: ['未加工', [0.75, 0.65, 0.45]],
+};
+
+function interp(xs, ys, x) {
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++)
+    if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  return ys[ys.length - 1];
+}
+const kKey = (type, sb) => [interp(SB, KEY[type], sb), interp(SB, KEY.T, sb)];
+const kFit = (type, sb) => FIT[type].map(r => interp(SB, r, sb));
+function kFillet(D, d, r, sb) {
+  const h = (D - d) / r, q = r / d;
+  const at = (key, j) => interp(FILLET[key].map(o => o[0]), FILLET[key].map(o => interp(SB, o[j], sb)), q);
+  const k = [1, 2].map(j => interp([0, 2, 4, 6, 10], [1, at(2, j), at(4, j), at(6, j), at(10, j)], h));
+  return { ks: k[0], kt: k[1], outside: h > 10 || h < 2 || q < 0.01 || q > 1.1 * interp([2, 4, 6, 10], [0.1, 0.05, 0.03, 0.02], h) };
+}
+function sizeFactor(d, kind) {
+  if (d <= 20) return [1, 1];
+  let i = SIZE_D.findIndex(v => d <= v); if (i < 0) i = SIZE_D.length - 1;
+  return [SIZE[kind][i], SIZE.tau[i]];
+}
+const surfaceFactor = (s, sb) => interp([400, 800, 1200], SURFACES[s][1], sb);
+
+// GB/T 1095 普通平键键槽：[轴径上限, b, 轴槽深 t]
+const KEYWAY = [[8, 2, 1.2], [10, 3, 1.8], [12, 4, 2.5], [17, 5, 3], [22, 6, 3.5], [30, 8, 4], [38, 10, 5], [44, 12, 5],
+  [50, 14, 5.5], [58, 16, 6], [65, 18, 7], [75, 20, 7.5], [85, 22, 9], [95, 25, 9], [110, 28, 10], [130, 32, 11],
+  [150, 36, 12], [170, 40, 13], [200, 45, 15]];
+function keywaySize(d) { const r = KEYWAY.find(k => d <= k[0]) || KEYWAY[KEYWAY.length - 1]; return { b: r[1], t: r[2] }; }
+
+return { MATERIALS, SB, KEY, FIT, SURFACES, interp, kKey, kFit, kFillet, sizeFactor, surfaceFactor, keywaySize };
+})();
+$m.model = (() => {
+const { MATERIALS } = $m.tables;
+// 模型默认值与内置示例
+
+let uid = 0;
+const newId = () => 'e' + Date.now().toString(36) + (uid++).toString(36);
+const material = key => ({ key, E: 206, G: 80, psi: MATERIALS[key].kind === 'alloy' ? 0.25 : 0.1, ...MATERIALS[key] });
+
+const base = () => ({
+  title: '轴的强度校核', shaft: [{ L: 400, d: 50, d0: 0, r: 0 }],
+  support: { type: 'simple', a: 0, b: 400, thrust: 'a' }, mat: material('45t'),
+  allow: { mode: 'ns', sigma: 160, ns: 2.5, y: 0.2, phi: 1 }, approxW: false, alphaT: 0.6, torqueCycle: 'pulse',
+  surface: 'turn', Sreq: 1.5, kForm: 'pu', overrides: {}, loads: [], feats: [],
+  view: 'full', detail: false, figs: {}, figFs: 1,
+  yPositive: 'up', diagramPositive: 'up', showShear: false,
+  checks: { th3: true, th4: true, eqM: true, fatigue: true, stiff: false },
+});
+
+// 预设只改校核方法，不替换当前轴、材料、许用值、载荷和刚度选项。
+const STYLES = {
+  mechanics: { name: '材料力学', approxW: false, kForm: 'liu', checks: { th3: true, th4: true, eqM: false, fatigue: false } },
+  design: { name: '机械设计', approxW: true, kForm: 'pu', checks: { th3: false, th4: false, eqM: true, fatigue: true } },
+};
+function applyStyle(m, key) {
+  const style = STYLES[key];
+  Object.assign(m.checks, style.checks);
+  m.approxW = style.approxW;
+  m.kForm = style.kForm;
+  return m;
+}
+// 以实际选项为准，兼容没有风格字段的存档，单项改动后也不会误标风格。
+function styleOf(m) {
+  return Object.keys(STYLES).find(key => {
+    const s = STYLES[key];
+    return s.approxW === m.approxW && (!s.checks.fatigue || s.kForm === m.kForm)
+      && Object.entries(s.checks).every(([k, v]) => m.checks[k] === v);
+  });
+}
+
+// 模型和求解器固定向上为正；换坐标时只换算输出分量，不翻转载荷。
+const ySign = m => m.yPositive === 'down' ? -1 : 1;
+
+// 读档时转换旧的带符号文字键。只处理受力图和计算简图，内力图的正负号有物理含义。
+function readFigures(figs = {}) {
+  const styleOK = a => a && typeof a === 'object' && !Array.isArray(a)
+    && (a.color === undefined || (typeof a.color === 'string' && /^#[\da-f]{6}$/i.test(a.color)))
+    && (a.size === undefined || (Number.isFinite(a.size) && a.size >= 8 && a.size <= 32));
+  const textOK = s => typeof s === 'string' && !!s.trim() && !/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(s);
+  const validMark = a => styleOK(a) && [a.x, a.y, a.height].every(Number.isFinite) && a.height > 0
+    && (a.kind === 'text' ? textOK(a.text) : ['arrow', 'line', 'rect', 'ellipse'].includes(a.kind)
+      && [a.x2, a.y2, a.width].every(Number.isFinite) && a.width > 0 && a.width <= 6);
+  for (const [id, o] of Object.entries(figs)) {
+    if ((o.marks !== undefined && (!Array.isArray(o.marks) || !o.marks.every(validMark)))
+        || !Object.values(o.edits || {}).every(a => styleOK(a) && (a.text === undefined || textOK(a.text)))) {
+      throw new Error('图中标注格式不正确');
+    }
+    if (id !== 'scene' && id !== 'loads') continue;
+    for (const key of Object.keys(o.labels || {})) {
+      if (!/^\*(F\*_(?:[AB][yz]|[xyz]\d+)_|q\*)=/.test(key)) continue;
+      const unsigned = key.replace(/([=～])−/g, '$1');
+      if (key === unsigned) continue;
+      o.labels[unsigned] ??= o.labels[key];
+      delete o.labels[key];
+    }
+  }
+  return figs;
+}
+
+const LOAD_DEFAULTS = {
+  force: { label: '集中力', F: 2000, ang: 270 },
+  dist: { label: '均布力', len: 100, q1: 10, q2: 10, ang: 270 },
+  couple: { label: '集中力偶', M: 100, plane: 'V' },
+  torque: { label: '扭矩', T: 200, auto: false },
+  axial: { label: '轴向力', F: 1000 },
+  ecc: { label: '偏心力', mode: 'trans', F: 1000, e: 60, ang: 0 },
+  gear: { label: '齿轮', kind: 'spur', mode: 'T', d: 160, T: 200, P: 5, n: 240, Ft: 2500, Fr: 910, Fa: 0, sgn: 1, ang: 0, alpha: 20, beta: 12, hand: 'L', G: 0 },
+  pulley: { label: '皮带轮', mode: 'T', D: 200, F1: 3000, F2: 1000, T: 200, k: 3, sgn: -1, ang: 270, G: 0 },
+};
+function makeLoad(type, x, extra = {}) {
+  const { label, ...d } = LOAD_DEFAULTS[type]; return { id: newId(), type, name: label, x, ...d, ...extra };
+}
+
+const EXAMPLES = {
+  bend: { name: '材料力学：皮带轮与齿轮的弯扭组合', make: () => {
+    const m = applyStyle(base(), 'mechanics'); m.title = '传动轴弯扭组合强度校核';
+    m.shaft = [{ L: 600, d: 55, d0: 0, r: 0 }]; m.support = { type: 'simple', a: 0, b: 450, thrust: 'a' };
+    m.allow.mode = 'direct'; m.allow.sigma = 80;
+    m.loads = [makeLoad('gear', 200, { name: '齿轮 1', mode: 'T', T: 300, d: 200, sgn: 1 }), makeLoad('pulley', 600, { name: '皮带轮 1', mode: 'auto', D: 250, k: 2 })];
+    return m;
+  } },
+  reducer: { name: '机械设计：减速器输出轴（含疲劳校核）', make: () => {
+    const m = applyStyle(base(), 'design'); m.title = '减速器输出轴的校核';
+    m.shaft = [{ L: 60, d: 65, d0: 0, r: 2 }, { L: 70, d: 70, d0: 0, r: 2 }, { L: 12, d: 82, d0: 0, r: 2 }, { L: 70, d: 75, d0: 0, r: 2 }, { L: 50, d: 65, d0: 0, r: 1.6 }, { L: 82, d: 55, d0: 0, r: 0 }];
+    m.support = { type: 'simple', a: 24, b: 236, thrust: 'a' };
+    m.loads = [makeLoad('gear', 95, { name: '齿轮 1', mode: 'forces', d: 383.84, Ft: 5002, Fr: 1839, Fa: -713, sgn: 1, ang: 90 }), makeLoad('torque', 303, { name: '联轴器', auto: true })];
+    m.feats = [{ id: newId(), type: 'key', name: '键槽 1', x: 68, len: 54, b: 20, t: 7.5, kind: 'A' }, { id: newId(), type: 'key', name: '键槽 2', x: 268, len: 64, b: 16, t: 6, kind: 'A' }];
+    return m;
+  } },
+  cantilever: { name: '材料力学：悬臂曲柄轴（偏心力）', make: () => {
+    const m = applyStyle(base(), 'mechanics'); m.title = '曲柄轴弯扭组合强度校核';
+    m.shaft = [{ L: 150, d: 30, d0: 0, r: 0 }]; m.support = { type: 'fixL', a: 0, b: 150, thrust: 'a' };
+    m.allow.mode = 'direct'; m.allow.sigma = 160;
+    m.loads = [makeLoad('ecc', 150, { name: '偏心力 1', mode: 'trans', F: 1500, e: 140, ang: 0 })];
+    return m;
+  } },
+};
+
+return { newId, material, base, STYLES, applyStyle, styleOf, ySign, readFigures, LOAD_DEFAULTS, makeLoad, EXAMPLES };
+})();
+$m.calc = (() => {
+const { SURFACES, kFillet, kFit, kKey, sizeFactor, surfaceFactor } = $m.tables;
+// 计算核心。内部单位：N、mm、MPa、N·mm；模型中的力偶与扭矩用 N·m。
+// 约定：x 沿轴线向右，y 向上（铅垂面 V），z 指向读者（水平面 H）。
+// 弯矩以左段为研究对象：向上（+z）的力、顺时针力偶使弯矩为正；轴力受拉为正。
+
+
+const rad = a => a * Math.PI / 180;
+const clean = v => (Math.abs(v) < 1e-9 ? 0 : v);
+
+// 接触点方位 ang：0° 为 +z，90° 为 +y。切向单位矢取使力对轴线产生 +T 的方向。
+function dirs(ang) {
+  const s = Math.sin(rad(ang)), c = Math.cos(rad(ang));
+  return { u: { V: s, H: c }, t: { V: -c, H: s } };
+}
+
+/** 已知扭矩的符号值（N·mm）；auto 时返回 null */
+function givenTorque(l) {
+  const s = l.sgn ?? 1;
+  switch (l.type) {
+    case 'torque': return l.auto ? null : l.T * 1e3;
+    case 'gear':
+      if (l.mode === 'auto') return null;
+      if (l.mode === 'P') return s * 9.55e6 * l.P / l.n;
+      if (l.mode === 'T') return s * l.T * 1e3;
+      return s * l.Ft * l.d / 2;
+    case 'pulley':
+      if (l.mode === 'auto') return null;
+      if (l.mode === 'F') return s * (l.F1 - l.F2) * l.D / 2;
+      return s * l.T * 1e3;
+    case 'ecc': return l.mode === 'trans' ? l.F * l.e : 0;
+  }
+  return 0;
+}
+
+/** 斜齿轮轴向力的方向（+1 向右）。合力垂直于齿线，故只取决于旋向与啮合力对轴的扭矩转向 s，等价于左右手定则 */
+const faSign = (hand, s) => (hand === 'R' ? -s : s);
+/** 旧文件直接保存轴向力方向 faDir：换算为旋向，计算结果不变 */
+function migrate(m) {
+  const sum = m.loads.reduce((a, l) => a + (givenTorque(l) || 0), 0);
+  for (const l of m.loads) if (l.type === 'gear' && 'faDir' in l) {
+    const s = Math.sign(givenTorque(l) ?? -sum) || 1;
+    l.hand ??= faSign('L', s) === l.faDir ? 'L' : 'R'; delete l.faDir;
+  }
+  return m;
+}
+
+/** 把一个载荷分解为基本载荷 prims，并给出分解中间量 v（用于报告） */
+function decompose(l, T) {
+  const prims = [], x = l.x, v = { T };
+  const F = (V, H) => { for (const [plane, val] of [['V', V], ['H', H]]) if (clean(val)) prims.push({ k: 'F', plane, x, v: val }); v.Fy = clean(V); v.Fz = clean(H); };
+  const axialAt = (Fa, u, r) => {
+    if (!Fa) return;
+    prims.push({ k: 'N', x, v: Fa });
+    for (const plane of ['V', 'H']) if (clean(u[plane])) prims.push({ k: 'M', plane, x, v: Fa * r * u[plane] });
+    v.MV = clean(Fa * r * u.V); v.MH = clean(Fa * r * u.H);
+  };
+  if (T) prims.push({ k: 'T', x, v: T });
+  if (l.type === 'force') { const { u } = dirs(l.ang); F(l.F * u.V, l.F * u.H); }
+  if (l.type === 'dist') {
+    const { u } = dirs(l.ang);
+    for (const plane of ['V', 'H']) if (clean(u[plane])) prims.push({ k: 'Q', plane, x, b: x + l.len, q1: l.q1 * u[plane], q2: l.q2 * u[plane] });
+  }
+  if (l.type === 'couple') prims.push({ k: 'M', plane: l.plane, x, v: l.M * 1e3 });
+  if (l.type === 'axial') prims.push({ k: 'N', x, v: l.F });
+  if (l.type === 'ecc') {
+    const { u, t } = dirs(l.ang);
+    if (l.mode === 'axial') axialAt(l.F, u, l.e); else F(l.F * t.V, l.F * t.H);
+  }
+  if (l.type === 'gear') {
+    const { u, t } = dirs(l.ang), r = l.d / 2, s = Math.sign(T) || 1, given = l.mode === 'forces';
+    const helical = !given && l.kind === 'helical', b = helical ? rad(l.beta) : 0;
+    const Ft = Math.abs(T) / r, Fr = given ? l.Fr : Ft * Math.tan(rad(l.alpha)) / Math.cos(b);
+    const Fa = given ? l.Fa : helical ? Ft * Math.tan(b) * faSign(l.hand, s) : 0;
+    Object.assign(v, { Ft, Fr, Fa });
+    F(s * Ft * t.V - Fr * u.V - (l.G || 0), s * Ft * t.H - Fr * u.H);
+    axialAt(Fa, u, r);
+  }
+  if (l.type === 'pulley') {
+    const { u } = dirs(l.ang);
+    const F2 = l.mode === 'F' ? l.F2 : 2 * Math.abs(T) / l.D / (l.k - 1), F1 = l.mode === 'F' ? l.F1 : l.k * F2;
+    Object.assign(v, { F1, F2, Q: F1 + F2 });
+    F((F1 + F2) * u.V - (l.G || 0), (F1 + F2) * u.H);
+  }
+  return { prims, v };
+}
+
+// Q 载荷在 x 左侧部分的合力与对 x 的矩
+function distPart(p, x) {
+  const X = x - p.x, len = p.b - p.x, s = Math.max(0, Math.min(X, len)), k = (p.q2 - p.q1) / len;
+  return { F: p.q1 * s + k * s * s / 2, M: p.q1 * (s * X - s * s / 2) + k * (X * s * s / 2 - s ** 3 / 3) };
+}
+const before = (p, x, side) => (side === '-' ? p.x < x - 1e-9 : p.x <= x + 1e-9);
+
+function internalAt(prims, x, side = '+') {
+  const o = { FV: 0, FH: 0, MV: 0, MH: 0, N: 0, T: 0 };
+  for (const p of prims) {
+    if (p.k === 'Q') { const d = distPart(p, x); o['F' + p.plane] += d.F; o['M' + p.plane] += d.M; continue; }
+    if (!before(p, x, side)) continue;
+    if (p.k === 'F') { o['F' + p.plane] += p.v; o['M' + p.plane] += p.v * (x - p.x); }
+    if (p.k === 'M') o['M' + p.plane] += p.v;
+    if (p.k === 'N') o.N -= p.v;
+    if (p.k === 'T') o.T -= p.v;
+  }
+  return o;
+}
+
+const length = m => m.shaft.reduce((s, g) => s + g.L, 0);
+const bounds = m => { const b = [0]; for (const s of m.shaft) b.push(b[b.length - 1] + s.L); return b; };
+function segAt(m, x, side = '+') {
+  const b = bounds(m);
+  for (let i = 0; i < m.shaft.length; i++) if (side === '-' ? x <= b[i + 1] + 1e-9 : x < b[i + 1] - 1e-9) return i;
+  return m.shaft.length - 1;
+}
+
+/** 截面几何；key 为键槽特征或 undefined */
+function section(m, seg, key) {
+  const { d, d0 = 0 } = m.shaft[seg], a4 = 1 - (d0 / d) ** 4, c = m.approxW ? 0.1 : Math.PI / 32;
+  const cut = key ? key.b * key.t * (d - key.t) ** 2 / (2 * d) : 0;
+  return { d, d0, key, cut, W: c * d ** 3 * a4 - cut, Wt: 2 * c * d ** 3 * a4 - cut, A: Math.PI * (d * d - d0 * d0) / 4 - (key ? key.b * key.t : 0) };
+}
+
+function validate(m) {
+  const e = [], L = length(m), num = v => typeof v === 'number' && Number.isFinite(v);
+  m.shaft.forEach((s, i) => {
+    if (!(s.L > 0) || !(s.d > 0)) e.push(`第 ${i + 1} 轴段：长度和直径必须大于 0`);
+    else if (!num(s.d0 ?? 0) || (s.d0 ?? 0) < 0 || (s.d0 ?? 0) >= s.d) e.push(`第 ${i + 1} 轴段：内径必须小于外径`);
+    if (i < m.shaft.length - 1 && !(s.r >= 0)) e.push(`第 ${i + 1} 轴段：请填写圆角半径 r`);
+  });
+  if (m.support.type === 'simple') {
+    const { a, b } = m.support;
+    if (!num(a) || !num(b)) e.push('请填写支承位置');
+    else if (a < 0 || b > L || b > L + 1e-9 || a > L) e.push('支承位置超出轴的范围');
+    else if (b - a < 1e-6) e.push('支承 A 必须在支承 B 的左侧，两者不能重合');
+  }
+  for (const l of [...m.loads, ...m.feats]) {
+    const n = l.name || '构件';
+    for (const f of needed(l)) if (!num(l[f])) { e.push(`${n}：有参数未填写（${LABEL[f] || f}）`); break; }
+    const end = l.x + (l.len ?? 0);
+    if (l.x < 0 || end > L + 1e-9) e.push(`${n}：位置超出轴的范围（0～${+L.toFixed(2)} mm）`);
+    if ('len' in l && !(l.len > 0)) e.push(`${n}：长度必须大于 0`);
+    for (const f of ['d', 'D', 'n']) if (needed(l).includes(f) && l[f] <= 0) e.push(`${n}：${LABEL[f]}必须大于 0`);
+    if (l.type === 'pulley' && l.mode !== 'F' && !(l.k > 1)) e.push(`${n}：紧、松边拉力比必须大于 1`);
+    if (l.type === 'pulley' && l.mode === 'F' && !(l.F1 >= l.F2)) e.push(`${n}：紧边拉力 F1 应不小于松边拉力 F2`);
+    if (l.type === 'key' && num(l.x) && num(l.len) && l.x >= 0 && end <= L + 1e-9) {
+      const i = segAt(m, l.x), j = segAt(m, end, '-'), s = m.shaft[i];
+      if (i !== j) e.push(`${n}：键槽不能跨越轴肩`);
+      else if (!(l.b > 0 && l.t > 0) || l.t >= (s.d - (s.d0 || 0)) / 2 || l.b >= s.d) e.push(`${n}：键槽尺寸与轴径 φ${s.d} 不匹配`);
+    }
+  }
+  const mt = m.mat;
+  if (!(mt.E > 0) || !(mt.G > 0)) e.push('材料：请填写 E 和 G');
+  if ((m.checks.th3 || m.checks.th4) && (m.allow.mode === 'direct' ? !(m.allow.sigma > 0) : !(mt.ss > 0 && m.allow.ns > 0))) e.push('许用应力：请填写 [σ]，或填写 σs 和安全因数');
+  if (m.checks.eqM && !(mt.p1 > 0)) e.push('材料：当量弯矩法需要 [σ₋₁]');
+  if (m.checks.fatigue && !(mt.sb > 0 && mt.s1 > 0 && mt.t1 > 0 && mt.psi >= 0 && m.Sreq > 0)) e.push('材料：疲劳校核需要 σb、σ₋₁、τ₋₁、ψσ 和许用安全系数');
+  if (m.checks.stiff && !(m.allow.y > 0 && m.allow.phi > 0)) e.push('刚度校核：请填写 [y] 和 [φ′]');
+  return [...new Set(e)];
+}
+const LABEL = { x: '位置', F: '力', ang: '方位角', len: '长度', q1: '起点集度', q2: '终点集度', M: '力偶矩', T: '扭矩', e: '偏心距', d: '直径', D: '直径', P: '功率', n: '转速', Ft: '圆周力', Fr: '径向力', Fa: '轴向力', alpha: '压力角', beta: '螺旋角', F1: '紧边拉力', F2: '松边拉力', k: '拉力比', b: '键槽宽', t: '键槽深' };
+function needed(l) {
+  const g = { T: ['T'], P: ['P', 'n'], Ft: ['Ft'], forces: ['Ft', 'Fr', 'Fa'], auto: [] };
+  return ['x', ...({
+    force: ['F', 'ang'], dist: ['len', 'q1', 'q2', 'ang'], couple: ['M'], torque: l.auto ? [] : ['T'], axial: ['F'], ecc: ['F', 'e', 'ang'],
+    gear: ['d', 'ang', ...(g[l.mode] || []), ...(l.mode === 'forces' ? [] : ['alpha', ...(l.kind === 'helical' ? ['beta'] : [])])],
+    pulley: ['D', 'ang', ...({ F: ['F1', 'F2'], T: ['T', 'k'], auto: ['k'] }[l.mode] || [])], key: ['len', 'b', 't'], fit: ['len'],
+  }[l.type])];
+}
+
+function moments(m, s) {
+  const M = Math.hypot(s.MV, s.MH);
+  return { M, Mca: Math.hypot(M, m.alphaT * s.T) };
+}
+function stresses(m, s, sec) {
+  const { M, Mca } = moments(m, s), sb = M / sec.W, sn = Math.abs(s.N) / sec.A, sigma = sb + sn, tau = Math.abs(s.T) / sec.Wt;
+  return { M, Mca, sb, sn, sigma, tau, r3: Math.hypot(sigma, 2 * tau), r4: Math.hypot(sigma, Math.sqrt(3) * tau), ca: Mca / sec.W };
+}
+
+function solve(m) {
+  const errors = validate(m);
+  if (errors.length) return { ok: false, errors };
+  const L = length(m), warnings = [];
+
+  // 1. 扭矩平衡与载荷分解
+  const given = m.loads.map(givenTorque), autos = given.filter(t => t === null).length;
+  const sum = given.reduce((a, t) => a + (t || 0), 0), big = Math.max(0, ...given.map(t => Math.abs(t || 0)));
+  if (autos > 1) return { ok: false, errors: ['只能有一个零件的扭矩“由平衡确定”'] };
+  if (!autos && m.support.type === 'simple' && Math.abs(sum) > 1e-3 * big + 1e-6)
+    return { ok: false, errors: [`扭矩不平衡：ΣT = ${(sum / 1e3).toFixed(2)} N·m。轴承不能承受扭矩，请检查各零件扭矩的大小和转向，或把其中一个设为“由平衡确定”`], imbalance: sum };
+  const loads = m.loads.map((l, i) => ({ l, ...decompose(l, given[i] === null ? -sum : given[i]) }));
+  const ext = loads.flatMap(o => o.prims);
+
+  // 2. 支反力
+  const R = {}, react = [], add = (k, x, v, plane, name) => { react.push({ k, x, v, plane, name, react: true }); };
+  const simple = m.support.type === 'simple', x0 = m.support.type === 'fixR' ? L : 0;
+  for (const plane of ['V', 'H']) {
+    let sF = 0, sM = 0; const o = simple ? m.support.a : x0;
+    for (const p of ext) {
+      if (p.plane !== plane) continue;
+      if (p.k === 'F') { sF += p.v; sM += p.v * (p.x - o); }
+      if (p.k === 'M') sM -= p.v;
+      if (p.k === 'Q') { const { F, M } = distPart(p, p.b); sF += F; sM += F * (p.b - o) - M; }
+    }
+    const c = plane === 'V' ? 'y' : 'z';
+    if (simple) {
+      const B = -sM / (m.support.b - m.support.a), A = -sF - B;
+      R['FA' + c] = clean(A); R['FB' + c] = clean(B);
+      add('F', m.support.a, clean(A), plane, `FA${c}`); add('F', m.support.b, clean(B), plane, `FB${c}`);
+    } else {
+      R['FA' + c] = clean(-sF); R['MA' + c] = clean(sM);
+      add('F', x0, clean(-sF), plane, `FA${c}`); add('M', x0, clean(sM), plane, `MA${c}`);
+    }
+  }
+  const sN = ext.reduce((s, p) => s + (p.k === 'N' ? p.v : 0), 0), xN = simple ? m.support[m.support.thrust] : x0;
+  R.Fx = clean(-sN); R.thrust = simple ? m.support.thrust.toUpperCase() : 'A';
+  if (R.Fx) add('N', xN, R.Fx, undefined, `F${R.thrust}x`);
+  if (!simple) { R.T = clean(-ext.reduce((s, p) => s + (p.k === 'T' ? p.v : 0), 0)); if (R.T) add('T', x0, R.T, undefined, 'TA'); }
+  const prims = [...react.filter(p => p.v), ...ext];
+
+  // 3. 关键截面与采样点
+  const bs = bounds(m), keys = m.feats.filter(f => f.type === 'key'), fits = m.feats.filter(f => f.type === 'fit');
+  const ev = [...new Set([0, L, ...bs, ...prims.flatMap(p => (p.k === 'Q' ? [p.x, p.b] : [p.x])), ...m.feats.flatMap(f => [f.x, f.x + f.len]), ...(simple ? [m.support.a, m.support.b] : [])].map(v => +v.toFixed(6)))].sort((a, b) => a - b);
+  const pts = [];
+  for (let i = 0; i < ev.length; i++) {
+    pts.push([ev[i], '-'], [ev[i], '+']);
+    if (i + 1 < ev.length && prims.some(p => p.k === 'Q' && p.x < ev[i + 1] - 1e-9 && p.b > ev[i] + 1e-9))
+      for (let j = 1; j < 400; j++) pts.push([ev[i] + (ev[i + 1] - ev[i]) * j / 400, '+']);
+  }
+  const curve = pts.map(([x, side]) => { const s = internalAt(prims, x, side); return { x, side, ...s, ...moments(m, s) }; });
+  const samples = curve.filter(p => !(p.x === 0 && p.side === '-') && !(p.x >= L - 1e-9 && p.side === '+'));
+  const evalAt = p => {
+    const key = keys.find(k => (p.side === '-' ? p.x > k.x + 1e-9 && p.x <= k.x + k.len + 1e-9 : p.x >= k.x - 1e-9 && p.x < k.x + k.len - 1e-9));
+    const seg = segAt(m, p.x, p.side), sec = section(m, seg, key);
+    return { ...p, seg, sec, ...stresses(m, p, sec) };
+  };
+  const all = samples.map(evalAt);
+  const maxBy = (arr, f) => arr.reduce((a, b) => (f(b) > f(a) * (1 + 1e-9) ? b : a));
+
+  // 4. 静强度：每个轴段（含键槽区）的最危险点，以及整体最危险点
+  const zones = [];
+  for (const p of all) {
+    const id = p.seg + '|' + (p.sec.key ? p.sec.key.id : '');
+    (zones.find(z => z.id === id) || zones[zones.push({ id, pts: [] }) - 1]).pts.push(p);
+  }
+  // 同一段上各准则的控制位置可能不同，表中保留各自的极值点。
+  const metrics = [m.checks.th3 && 'r3', m.checks.th4 && 'r4', m.checks.eqM && 'ca'].filter(Boolean);
+  const zoneMax = zones.flatMap(z => [...new Set(metrics.map(k => maxBy(z.pts, p => p[k])))])
+    .filter(p => p.r3 > 0).sort((a, b) => a.x - b.x);
+  const allow = m.allow.mode === 'direct' ? m.allow.sigma : m.mat.ss / m.allow.ns;
+  const out = { ok: true, L, loads, prims, R, react, curve, events: ev, zoneMax, allow, warnings, checks: [] };
+  if (!all.some(p => p.r3 > 0)) return { ok: false, errors: ['轴上还没有使其产生内力的载荷'] };
+  out.d3 = maxBy(all, p => p.r3); out.d4 = maxBy(all, p => p.r4); out.dca = maxBy(all, p => p.ca);
+  out.critical = m.checks.th3 ? out.d3 : m.checks.th4 ? out.d4 : m.checks.eqM ? out.dca : null;
+  const chk = (id, name, value, limit, ge = false, unit = 'MPa') => out.checks.push({ id, name, value, limit, unit, ge, pass: ge ? value >= limit : value <= limit });
+  if (m.checks.th3) chk('th3', '第三强度理论 σr3', out.d3.r3, allow);
+  if (m.checks.th4) chk('th4', '第四强度理论 σr4', out.d4.r4, allow);
+  if (m.checks.eqM) chk('eqM', '当量弯矩法 σca', out.dca.ca, m.mat.p1);
+
+  // 5. 疲劳
+  if (m.checks.fatigue) {
+    const sites = [], inside = (a, b) => all.filter(p => p.x >= a - 1e-9 && p.x <= b + 1e-9 && !(Math.abs(p.x - a) < 1e-9 && p.side === '-') && !(Math.abs(p.x - b) < 1e-9 && p.side === '+'));
+    const { sb, kind } = m.mat;
+    for (let i = 0; i + 1 < m.shaft.length; i++) {
+      const [p, q] = [m.shaft[i], m.shaft[i + 1]]; if (p.d === q.d) continue;
+      const small = p.d < q.d ? i : i + 1, D = Math.max(p.d, q.d), d = Math.min(p.d, q.d), r = p.r;
+      if (!(r > 0)) { warnings.push(`x = ${bs[i + 1]} mm 轴肩未设圆角，按 r = 0.2 mm 估算`); }
+      const k = kFillet(D, d, r || 0.2, sb);
+      const pt = all.find(o => Math.abs(o.x - bs[i + 1]) < 1e-6 && o.side === (small === i ? '-' : '+')); // 小直径一侧
+      if (!pt.r3) continue;
+      if (k.outside) warnings.push(`x = ${+bs[i + 1].toFixed(2)} mm 轴肩：(D−d)/r = ${((D - d) / (r || 0.2)).toFixed(1)}、r/d = ${((r || 0.2) / d).toFixed(3)} 超出系数表范围，按边界值或插值取 Kσ、Kτ，建议手动核对`);
+      sites.push({ id: 'shoulder' + i, name: `轴肩（φ${p.d}/φ${q.d}，r = ${r || 0.2}）`, pt, ks: k.ks, kt: k.kt });
+    }
+    for (const f of keys) { const [ks, kt] = kKey(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（${f.kind} 型）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
+    for (const f of fits) { const [ks, kt] = kFit(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（H7/${f.kind}）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
+    if (!sites.some(s => Math.abs(s.pt.x - out.d3.x) < 1e-6 && s.pt.seg === out.d3.seg)) sites.push({ id: 'plain', name: '静强度危险截面（无应力集中）', pt: out.d3, ks: 1, kt: 1 });
+    for (const s of sites) {
+      const [es, et] = sizeFactor(s.pt.sec.d, kind), auto = { ks: s.ks, kt: s.kt, es, et, beta: surfaceFactor(m.surface, sb) };
+      const ov = Object.fromEntries(Object.entries(m.overrides?.[s.id] || {}).filter(([, v]) => v > 0));
+      const c = { ...auto, ...ov };
+      s.auto = auto; s.c = c;
+      s.Ks = m.kForm === 'liu' ? c.ks / (c.es * c.beta) : c.ks / c.es + 1 / c.beta - 1;
+      s.Kt = m.kForm === 'liu' ? c.kt / (c.et * c.beta) : c.kt / c.et + 1 / c.beta - 1;
+      s.sa = s.pt.sb; s.sm = s.pt.sn;
+      [s.ta, s.tm] = { pulse: [0.5, 0.5], sym: [1, 0], static: [0, 1] }[m.torqueCycle].map(f => f * s.pt.tau);
+      s.psiS = m.mat.psi; s.psiT = m.mat.psi / 2;
+      const ds = s.Ks * s.sa + s.psiS * s.sm, dt = s.Kt * s.ta + s.psiT * s.tm;
+      s.Ss = ds > 1e-9 ? m.mat.s1 / ds : Infinity; s.St = dt > 1e-9 ? m.mat.t1 / dt : Infinity;
+      s.S = s.Ss === Infinity ? s.St : s.St === Infinity ? s.Ss : s.Ss * s.St / Math.hypot(s.Ss, s.St);
+    }
+    const act = sites.filter(s => Number.isFinite(s.S)).sort((a, b) => a.pt.x - b.pt.x);
+    out.sites = act; out.siteMin = act.reduce((a, b) => (b.S < a.S ? b : a));
+    out.critical ??= out.siteMin.pt;
+    chk('fatigue', '疲劳安全系数 S', out.siteMin.S, m.Sreq, true, '');
+  }
+
+  // 6. 刚度：分段梯形积分两次
+  if (m.checks.stiff) {
+    out.stiff = stiffness(m, prims, ev, L);
+    chk('y', '最大挠度 y', out.stiff.ymax, m.allow.y, false, 'mm');
+    chk('phi', '单位长度扭转角 φ′', out.stiff.phi, m.allow.phi, false, '°/m');
+  }
+  out.pass = out.checks.length > 0 && out.checks.every(c => c.pass);
+  return out;
+}
+
+function stiffness(m, prims, ev, L) {
+  const xs = [0], I = [], th = { V: [0], H: [0] }, y = { V: [0], H: [0] };
+  let phi = 0, phiX = 0;
+  for (let e = 0; e + 1 < ev.length; e++) {
+    const n = Math.max(8, Math.ceil((ev[e + 1] - ev[e]) / L * 800)), h = (ev[e + 1] - ev[e]) / n;
+    const s = m.shaft[segAt(m, (ev[e] + ev[e + 1]) / 2)], Iz = Math.PI * (s.d ** 4 - (s.d0 || 0) ** 4) / 64;
+    const T = Math.abs(internalAt(prims, (ev[e] + ev[e + 1]) / 2).T), ph = T / (m.mat.G * 1e3 * 2 * Iz) * 1e3 * 180 / Math.PI;
+    if (ph > phi) { phi = ph; phiX = (ev[e] + ev[e + 1]) / 2; }
+    let p = internalAt(prims, ev[e], '+');
+    for (let j = 1; j <= n; j++) {
+      const x = ev[e] + h * j, q = internalAt(prims, x, '-'), mid = internalAt(prims, x - h / 2, '+'), EI = m.mat.E * 1e3 * Iz;
+      for (const pl of ['V', 'H']) {
+        const a = p['M' + pl] / EI, b = mid['M' + pl] / EI, c = q['M' + pl] / EI, t0 = th[pl][th[pl].length - 1];
+        th[pl].push(t0 + h * (a + 4 * b + c) / 6); y[pl].push(y[pl][y[pl].length - 1] + h * t0 + h * h * (a + 2 * b) / 6);
+      }
+      xs.push(x); I.push(Iz); p = q;
+    }
+  }
+  const at = (arr, x) => { let i = xs.findIndex(v => v >= x - 1e-9); if (i <= 0) return arr[0]; const f = (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return arr[i - 1] + f * (arr[i] - arr[i - 1]); };
+  for (const pl of ['V', 'H']) {
+    let c0, c1;
+    if (m.support.type === 'simple') { const { a, b } = m.support; c1 = -(at(y[pl], b) - at(y[pl], a)) / (b - a); c0 = -at(y[pl], a) - c1 * a; }
+    else { const x = m.support.type === 'fixL' ? 0 : L; c1 = -at(th[pl], x); c0 = -at(y[pl], x) - c1 * x; }
+    y[pl] = y[pl].map((v, i) => v + c0 + c1 * xs[i]); th[pl] = th[pl].map(v => v + c1);
+  }
+  const mag = xs.map((_, i) => Math.hypot(y.V[i], y.H[i])), k = mag.indexOf(Math.max(...mag));
+  return { xs, yV: y.V, yH: y.H, mag, ymax: mag[k], yx: xs[k], phi, phiX };
+}
+const surfaceName = s => SURFACES[s][0];
+
+return { givenTorque, migrate, decompose, distPart, internalAt, length, bounds, segAt, section, validate, LABEL, moments, stresses, solve, surfaceName };
+})();
+$m.tex = (() => {
+
+// LaTeX 子集 → AST → MathML（界面预览）/ OMML（Word 原生可编辑公式）
+const SYM = { alpha: 'α', beta: 'β', gamma: 'γ', sigma: 'σ', tau: 'τ', pi: 'π', varphi: 'φ', phi: 'φ', psi: 'ψ', varepsilon: 'ε', theta: 'θ' };
+const OPS = { times: '×', cdot: '·', le: '≤', ge: '≥', lt: '<', gt: '>', approx: '≈', pm: '±', sum: '∑', Rightarrow: '⇒', circ: '°', quad: '\u2003', ',': '\u2009' };
+
+function parseTex(src) {
+  let i = 0;
+  const group = () => { while (src[i] === ' ') i++; if (src[i] === '{') { i++; const g = row('}'); i++; return g; } return { t: 'row', c: [atom()] }; };
+  const raw = () => { let n = 1, s = ''; i++; while (i < src.length) { const c = src[i++]; if (c === '{') n++; if (c === '}' && !--n) break; s += c; } return s; };
+  function atom() {
+    const c = src[i];
+    if (c === '{') return group();
+    if (c === '\\') {
+      const m = /^\\([a-zA-Z]+|.)/.exec(src.slice(i)); i += m[0].length; const k = m[1];
+      if (k === 'frac') return { t: 'frac', a: group(), b: group() };
+      if (k === 'sqrt') return { t: 'sqrt', a: group() };
+      if (k === 'left') { const l = src[i++], body = row('\\right'); i += 6; return { t: 'paren', l, r: src[i++], a: body }; }
+      if (k === 'mathrm') return { t: 'r', k: 'p', s: raw() };
+      if (k === 'text') return { t: 'r', k: 'text', s: raw() };
+      if (['tan', 'cos', 'sin', 'max', 'min'].includes(k)) return { t: 'r', k: 'p', s: k };
+      if (SYM[k]) return { t: 'r', k: 'i', s: SYM[k] };
+      if (OPS[k]) return { t: 'r', k: 'o', s: OPS[k] };
+      throw new Error('未知公式命令 \\' + k);
+    }
+    const n = /^[0-9]+(\.[0-9]+)?/.exec(src.slice(i));
+    if (n) { i += n[0].length; return { t: 'r', k: 'n', s: n[0] }; }
+    i++;
+    if (/[a-zA-Z]/.test(c)) return { t: 'r', k: 'i', s: c };
+    return { t: 'r', k: 'o', s: c === '-' ? '−' : c };
+  }
+  function row(end) {
+    const c = [];
+    while (i < src.length && !src.startsWith(end, i)) {
+      if (src[i] === ' ') { i++; continue; }
+      let a = atom(), sub, sup;
+      while (src[i] === '_' || src[i] === '^') { if (src[i++] === '_') sub = group(); else sup = group(); }
+      if (sub || sup) a = { t: 'script', a, sub, sup };
+      c.push(a);
+    }
+    return { t: 'row', c };
+  }
+  return row('\u0000');
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function ml(n) {
+  switch (n.t) {
+    case 'row': return `<mrow>${n.c.map(ml).join('')}</mrow>`;
+    case 'frac': return `<mfrac>${ml(n.a)}${ml(n.b)}</mfrac>`;
+    case 'sqrt': return `<msqrt>${ml(n.a)}</msqrt>`;
+    case 'paren': return `<mrow><mo>${n.l}</mo>${ml(n.a)}<mo>${n.r}</mo></mrow>`;
+    case 'script': return n.sub && n.sup ? `<msubsup>${ml(n.a)}${ml(n.sub)}${ml(n.sup)}</msubsup>` : n.sub ? `<msub>${ml(n.a)}${ml(n.sub)}</msub>` : `<msup>${ml(n.a)}${ml(n.sup)}</msup>`;
+  }
+  const s = esc(n.s);
+  if (n.k === 'n') return `<mn>${s}</mn>`;
+  if (n.k === 'i') return /[α-ωε]/.test(n.s) ? `<mi mathvariant="normal" style="font-style:italic">${s}</mi>` : `<mi>${s}</mi>`; // 希腊字母用普通字形，避免缺少数学字体时显示为方框
+  if (n.k === 'p') return `<mi mathvariant="normal">${s}</mi>`;
+  if (n.k === 'text') return `<mtext>${s}</mtext>`;
+  return /^\s$/.test(n.s) ? `<mspace width="${n.s === '\u2003' ? 1 : 0.17}em"/>` : `<mo${n.s === '∑' ? ' largeop="false"' : ''}>${s}</mo>`;
+}
+const toMathML = (tex, block = false) => `<math${block ? ' display="block"' : ''}>${ml(parseTex(tex))}</math>`;
+
+const CM = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
+function run(k, s) {
+  if (k === 'text') return `<m:r><m:rPr><m:nor/></m:rPr><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体"/></w:rPr><m:t xml:space="preserve">${esc(s)}</m:t></m:r>`;
+  return `<m:r>${k === 'p' ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : ''}<w:rPr>${CM}</w:rPr><m:t xml:space="preserve">${esc(s)}</m:t></m:r>`;
+}
+const ctrl = `<m:ctrlPr><w:rPr>${CM}</w:rPr></m:ctrlPr>`;
+function om(n) {
+  switch (n.t) {
+    case 'row': {
+      let out = '', buf = null; const flush = () => { if (buf) out += run(buf.k, buf.s); buf = null; };
+      for (const c of n.c) {
+        if (c.t !== 'r') { flush(); out += om(c); continue; }
+        const k = c.k === 'p' || c.k === 'text' ? c.k : 'i';
+        if (buf && buf.k === k) buf.s += c.s; else { flush(); buf = { k, s: c.s }; }
+      }
+      flush(); return out;
+    }
+    case 'r': return om({ t: 'row', c: [n] });
+    case 'frac': return `<m:f><m:fPr>${ctrl}</m:fPr><m:num>${om(n.a)}</m:num><m:den>${om(n.b)}</m:den></m:f>`;
+    case 'sqrt': return `<m:rad><m:radPr><m:degHide m:val="1"/>${ctrl}</m:radPr><m:deg/><m:e>${om(n.a)}</m:e></m:rad>`;
+    case 'paren': return `<m:d><m:dPr><m:begChr m:val="${n.l}"/><m:endChr m:val="${n.r}"/>${ctrl}</m:dPr><m:e>${om(n.a)}</m:e></m:d>`;
+    case 'script': {
+      const e = `<m:e>${om(n.a)}</m:e>`, b = n.sub && `<m:sub>${om(n.sub)}</m:sub>`, p = n.sup && `<m:sup>${om(n.sup)}</m:sup>`;
+      if (b && p) return `<m:sSubSup><m:sSubSupPr>${ctrl}</m:sSubSupPr>${e}${b}${p}</m:sSubSup>`;
+      return b ? `<m:sSub><m:sSubPr>${ctrl}</m:sSubPr>${e}${b}</m:sSub>` : `<m:sSup><m:sSupPr>${ctrl}</m:sSupPr>${e}${p}</m:sSup>`;
+    }
+  }
+}
+const toOMML = tex => `<m:oMath>${om(parseTex(tex))}</m:oMath>`;
+/** 把 “文字 $公式$ 文字” 拆成片段 */
+const splitInline = s => s.split('$').map((v, i) => (i % 2 ? { tex: v } : { text: v })).filter(o => (o.tex ?? o.text) !== '');
+
+return { parseTex, esc, toMathML, toOMML, splitInline };
+})();
+$m.figs = (() => {
+const { bounds, decompose, givenTorque, internalAt, length, moments, segAt } = $m.calc;
+const { ySign } = $m.model;
+const { esc } = $m.tex;
+// 教材风格线图（黑白 SVG）。文字标记：*斜体* _下标_
+
+
+
+
+const FONT = "'Times New Roman','Liberation Serif','SimSun','Songti SC','Noto Serif CJK SC',serif";
+const n = (v, d = 2) => { const s = Math.abs(v) >= 1000 ? v.toFixed(0) : +v.toFixed(Math.abs(v) >= 100 ? 1 : d) + ''; return s.replace(/^-0$/, '0').replace('-', '−'); };
+const f = v => +v.toFixed(2);
+
+function rich(s) {
+  let out = '', down = false;
+  for (const m of s.matchAll(/\*([^*]+)\*|_([^_]+)_|([^*_]+|.)/g)) {
+    const t = m[1] ?? m[2] ?? m[3], sub = m[2] !== undefined;
+    const dy = sub === down ? '' : ` dy="${sub ? 3.5 : -3.5}"`; down = sub;
+    out += `<tspan${dy}${sub ? ' font-size="75%"' : ''}${m[1] ? ' font-style="italic"' : ''}>${esc(t)}</tspan>`;
+  }
+  return out;
+}
+const widthOf = (s, size) => { let w = 0; for (const m of s.matchAll(/_([^_]+)_|([^*_])/g)) for (const c of m[1] ?? m[2]) w += (c.charCodeAt(0) > 0x2e80 ? 1 : 0.52) * size * (m[1] ? 0.75 : 1); return w; };
+
+// 所有报告图宽度固定。切换简图或剪力图时，按原图高度换算自由标注的纵坐标。
+function atHeight(a, height) {
+  const scale = height / a.height;
+  const next = { ...a, height, y: f(a.y * scale) };
+  if (a.kind !== 'text') next.y2 = f(a.y2 * scale);
+  return next;
+}
+
+function textSvg(x, y, s, size, anchor, color, attr) {
+  return `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" text-anchor="${anchor}" fill="${color || 'currentColor'}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" ${attr}>${rich(s)}</text>`;
+}
+function fitText(x, y, s, size, anchor, w, h) {
+  const span = Math.min(w - 6, widthOf(s, size)), left = anchor === 'middle' ? span / 2 : anchor === 'end' ? span : 0;
+  return [Math.max(3 + left, Math.min(w - 3 - span + left, x)), Math.max(size, Math.min(h - size * 0.35, y))];
+}
+function markSvg(a, index, fs = 1) {
+  const { x, y, x2, y2, kind, color, width } = a, attr = `data-mark="${index}"`;
+  if (kind === 'text') {
+    const size = (a.size || 14) * fs, pos = fitText(x, y, a.text, size, 'middle', W0, a.height);
+    return textSvg(...pos, a.text, size, 'middle', color, attr);
+  }
+  const w = Math.abs(x2 - x), h = Math.abs(y2 - y);
+  let shape = `line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}"`, head = '';
+  if (kind === 'rect') shape = `rect x="${Math.min(x, x2)}" y="${Math.min(y, y2)}" width="${w}" height="${h}"`;
+  if (kind === 'ellipse') shape = `ellipse cx="${f((x + x2) / 2)}" cy="${f((y + y2) / 2)}" rx="${f(w / 2)}" ry="${f(h / 2)}"`;
+  if (kind === 'arrow') {
+    const angle = Math.atan2(y2 - y, x2 - x), len = Math.min(Math.hypot(w, h), 6 + 2 * width);
+    const wing = d => `${f(x2 - len * Math.cos(angle + d))} ${f(y2 - len * Math.sin(angle + d))}`;
+    head = `<path d="M${x2} ${y2}L${wing(0.34)}L${wing(-0.34)}Z" fill="currentColor"/>`;
+  }
+  return `<g ${attr} color="${color || '#000000'}"><${shape} fill="none" stroke="currentColor" stroke-width="${width}"${a.dash ? ' stroke-dasharray="6 4"' : ''}/>${head}</g>`;
+}
+
+// 线段落在矩形 b=[x,y,w,h] 内的长度
+function inside([x1, y1, x2, y2], b) {
+  let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - b[0]], [dx, b[0] + b[2] - x1], [-dy, y1 - b[1]], [dy, b[1] + b[3] - y1]]) {
+    if (p === 0) { if (q < 0) return 0; } else { const t = q / p; if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); }
+  }
+  return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) + 2 : 0;
+}
+const cover = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+const RING = [10, 16, 24, 34, 46].flatMap(d => [[0, -d], [0, d], [d, 0], [-d, 0], [d, -d], [-d, -d], [d, d], [-d, d]]);
+
+/** 画笔。文字在 svg() 时统一排布：先避开其他文字，再避开线条，尽量靠近原位。
+ *  o.labels：用户手动偏移 { 文字键: [dx, dy] }；o.fs：字号倍率 */
+class Pen {
+  constructor(W, o = {}) {
+    this.W = W; this.out = []; this.obs = []; this.segs = []; this.texts = [];
+    this.labels = o.labels || {}; this.edits = o.edits || {}; this.marks = o.marks || []; this.fs = o.fs || 1;
+  }
+  seg(...q) { this.segs.push(q); }
+  line(x1, y1, x2, y2, w = 1, extra = '') { this.seg(x1, y1, x2, y2); this.thin(x1, y1, x2, y2, w, extra); }
+  /** 细线（剖面线等），排字时不避让 */
+  thin(x1, y1, x2, y2, w = 1, extra = '') { this.out.push(`<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="currentColor" stroke-width="${w}" fill="none" ${extra}/>`); }
+  path(d, w = 1, fill = 'none', extra = '') {
+    if (!/[a-zA]/.test(d)) { const run = []; let x = 0, y = 0, x0 = 0, y0 = 0; for (const [, c, a] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) { const v = a.trim().split(/\s+/).map(Number), [px, py] = [x, y]; if (c === 'H') x = v[0]; else if (c === 'V') y = v[0]; else if (c === 'Z') [x, y] = [x0, y0]; else [x, y] = v; if (c === 'M') [x0, y0] = [x, y]; else run.push([px, py, x, y]); }
+      const q = Math.ceil(run.length / 60); for (let i = 0; i < run.length; i += q) { const e = run[Math.min(run.length, i + q) - 1]; this.seg(run[i][0], run[i][1], e[2], e[3]); } } // 密集采样的曲线按弦合并，只用于排字避让
+    this.out.push(`<path d="${d}" stroke="currentColor" stroke-width="${w}" fill="${fill}" stroke-linejoin="round" ${extra}/>`);
+  }
+  head(x, y, a, s = 7) { const p = k => `${f(x - s * Math.cos(a + k))} ${f(y - s * Math.sin(a + k))}`; this.block(x - s * Math.cos(a) / 2 - 3, y - s * Math.sin(a) / 2 - 3, 6, 6); this.out.push(`<path d="M${f(x)} ${f(y)}L${p(0.3)}L${p(-0.3)}Z" fill="currentColor"/>`); }
+  arrow(x1, y1, x2, y2, w = 1.3) { this.line(x1, y1, x2, y2, w); this.head(x2, y2, Math.atan2(y2 - y1, x2 - x1)); }
+  block(x, y, w, h) { this.obs.push([x, y, w, h]); }
+  text(x, y, s, o = {}) { this.texts.push({ x, y, s, o, at: this.out.push('') - 1 }); }
+  layout(H) {
+    const boxes = [], seen = {}; this.placed = [];
+    for (const t of [...this.texts].sort((a, b) => !!b.o.fixed - !!a.o.fixed)) {
+      const size = (t.o.size || 12) * this.fs, w = widthOf(t.s, size), anchor = t.o.anchor || 'middle', off = anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0;
+      const flip = anchor === 'start' ? [[-w - 10, 0]] : anchor === 'end' ? [[w + 10, 0]] : [[w / 2 + 6, 0], [-w / 2 - 6, 0]];
+      let pick, best = Infinity;
+      for (const [dx, dy] of t.o.fixed ? [[0, 0]] : [[0, 0], ...(t.o.tries || []), ...flip, ...RING]) {
+        let l = t.x + dx - off; l = Math.max(2, Math.min(this.W - 2 - w, l));
+        const b = [l, t.y + dy - size * 0.76, w, size * 0.96]; if (b[1] < 1) continue;
+        const score = Math.hypot(dx, dy) * 0.9 + boxes.reduce((a, q) => { const c = cover([b[0] - 4, b[1], b[2] + 8, b[3]], q); return a + (c ? 60 + c * 12 : 0); }, 0) + this.obs.reduce((a, q) => a + cover(b, q) * 0.9, 0) + this.segs.reduce((a, q) => a + inside(q, b) * 3, 0);
+        if (score < best - 0.01) { best = score; pick = { x: l + off, y: t.y + dy, b }; }
+      }
+      const n0 = seen[t.s] = (seen[t.s] || 0) + 1, key = t.s + '#' + n0, [ox, oy] = this.labels[key] || [0, 0];
+      // 先按原文排版，再套用单个标注的改动，避免改一个字挤动整张图。
+      boxes.push(pick.b);
+      const edit = this.edits[key], s = edit?.text ?? t.s, fontSize = edit?.size ? edit.size * this.fs : size;
+      let x = pick.x + ox, y = pick.y + oy;
+      if (edit) [x, y] = fitText(x, y, s, fontSize, anchor, this.W, H);
+      const width = widthOf(s, fontSize), left = anchor === 'middle' ? width / 2 : anchor === 'end' ? width : 0;
+      this.placed.push({ s, b: [x - left, y - fontSize * 0.76, width, fontSize * 0.96] });
+      this.out[t.at] = textSvg(x, y, s, fontSize, anchor, edit?.color, `data-l="${esc(key)}"`);
+    }
+  }
+  /** 平面坐标系：横轴 x，纵轴 v */
+  axes(x, y, v, sign = 1) {
+    this.arrow(x, y, x, y - sign * 28, 1); this.arrow(x, y, x + 30, y, 1);
+    this.text(x + 7, y - sign * 22, `*${v}*`, { size: 12, anchor: 'start', fixed: true });
+    this.text(x + 27, y + 13, '*x*', { size: 12, fixed: true }); this.text(x - 6, y + 11, '*O*', { size: 11, fixed: true });
+  }
+  /** 空间坐标系：x 向右，z 始终指向读者 */
+  axes3(x, y, sign = 1) {
+    this.arrow(x, y, x, y - sign * 28, 1); this.arrow(x, y, x + 32, y, 1); this.arrow(x, y, x - 15, y + 12, 1);
+    this.text(x + 6, y - sign * 22, '*y*', { size: 12, anchor: 'start', fixed: true });
+    this.text(x + 30, y + 13, '*x*', { size: 12, fixed: true }); this.text(x - 11, y + 23, '*z*', { size: 12, fixed: true });
+  }
+  dim(x1, x2, y, s, from = y - 14) {
+    this.line(x1, from, x1, y + 4, 0.6); this.line(x2, from, x2, y + 4, 0.6);
+    if (x2 - x1 > 16) { this.line(x1, y, x2, y, 0.7); this.head(x1, y, Math.PI, 6); this.head(x2, y, 0, 6); }
+    else { this.line(x1 - 12, y, x2 + 12, y, 0.7); this.head(x1, y, 0, 6); this.head(x2, y, Math.PI, 6); }
+    this.text((x1 + x2) / 2, y - 3.5, s, { size: 11, tries: [[0, 14], [0, -12], [0, 26]] });
+  }
+  bearing(x, y, fixed) {
+    this.block(x - 11, y, 22, 18);
+    this.path(`M${f(x)} ${f(y)}l-7 12h14Z`, 1.1, '#fff');
+    if (fixed) { this.line(x - 11, y + 12, x + 11, y + 12, 1.1); for (let i = -10; i < 10; i += 5) this.thin(x + i + 3, y + 12, x + i - 1, y + 17, 0.7); }
+    else { this.path(`M${f(x - 6)} ${f(y + 14.5)}a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0M${f(x + 1.4)} ${f(y + 14.5)}a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0`, 0.8, '#fff'); this.line(x - 11, y + 17.5, x + 11, y + 17.5, 1.1); }
+  }
+  wall(x, y, h, left) { this.line(x, y - h, x, y + h, 1.6); for (let i = -h; i < h; i += 6) this.thin(x, y + i, x + (left ? -6 : 6), y + i + 6, 0.7); this.block(left ? x - 7 : x, y - h, 7, 2 * h); }
+  svg(H, attrs = '') {
+    this.layout(H);
+    const marks = this.marks.map((a, i) => markSvg(atHeight(a, f(H)), i, this.fs)).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.W}" height="${f(H)}" viewBox="0 0 ${this.W} ${f(H)}" font-family="${FONT.replace(/"/g, '')}" color="#000" ${attrs}>${this.out.join('')}${marks}</svg>`;
+  }
+}
+
+/** 截面字母：支承 A、B，其余载荷位置依次 C、D… */
+function letters(m) {
+  const out = [], simple = m.support.type === 'simple', L = length(m);
+  if (simple) out.push({ x: m.support.a, s: 'A' }, { x: m.support.b, s: 'B' }); else out.push({ x: m.support.type === 'fixL' ? 0 : L, s: 'A' });
+  let c = simple ? 67 : 66;
+  for (const x of [...new Set(m.loads.flatMap(l => (l.type === 'dist' ? [l.x, l.x + l.len] : [l.x])))].sort((a, b) => a - b))
+    if (!out.some(o => Math.abs(o.x - x) < 1e-6)) { out.push({ x, s: c > 90 ? 'P' + (c - 90) : String.fromCharCode(c) }); c++; }
+  return out.sort((a, b) => a.x - b.x);
+}
+const scaleX = (m, W, ml, mr) => { const L = length(m); return x => ml + x / L * (W - ml - mr); };
+const radiusScale = (m, W, pad, max) => Math.min((W - pad) / length(m), max / Math.max(...m.shaft.map(s => s.d))) / 2;
+
+/** 轴外形（含键槽、配合面、中心线） */
+function drawShaft(p, m, X, y, k, fill = '#fff', sel) {
+  const b = bounds(m), L = b[b.length - 1];
+  m.shaft.forEach((s, i) => {
+    const r = s.d * k, r0 = (s.d0 || 0) * k;
+    p.path(`M${f(X(b[i]))} ${f(y - r)}H${f(X(b[i + 1]))}V${f(y + r)}H${f(X(b[i]))}Z`, 1.6, fill, `data-seg="${i}"`);
+    if (r0) for (const q of [-r0, r0]) p.line(X(b[i]), y + q, X(b[i + 1]), y + q, 0.8, 'stroke-dasharray="5 3" pointer-events="none"');
+  });
+  p.line(X(0) - 10, y, X(L) + 10, y, 0.6, 'stroke-dasharray="14 3 2 3" pointer-events="none"');
+  const at = x => { let i = b.findIndex((v, j) => j > 0 && x < v - 1e-9); if (i < 1) i = m.shaft.length; return m.shaft[i - 1]; };
+  for (const q of m.feats) {
+    const s = at(q.x), x1 = X(q.x), x2 = X(q.x + q.len);
+    if (q.type === 'key') { const h = Math.max(2, Math.min(q.b * k, (x2 - x1) / 2)); p.path(q.kind === 'A' ? `M${f(x1 + h)} ${f(y - h)}H${f(x2 - h)}A${f(h)} ${f(h)} 0 0 1 ${f(x2 - h)} ${f(y + h)}H${f(x1 + h)}A${f(h)} ${f(h)} 0 0 1 ${f(x1 + h)} ${f(y - h)}Z` : `M${f(x1)} ${f(y - h)}H${f(x2)}V${f(y + h)}H${f(x1)}Z`, 1, fill, `class="item${sel === q.id ? ' sel' : ''}" data-item="${q.id}"`); }
+    else for (const g of [-1, 1]) p.line(x1, y + g * (s.d * k + 3), x2, y + g * (s.d * k + 3), 3, `opacity=".55" class="item${sel === q.id ? ' sel' : ''}" data-item="${q.id}"`);
+  }
+}
+
+const W0 = 640;
+const ML = 84;
+const MR = 50;
+function figShaft(m, o = {}) {
+  const p = new Pen(W0, o), X = scaleX(m, W0, ML, MR), L = length(m), b = bounds(m), k = radiusScale(m, W0, ML + MR, 92), R = Math.max(...m.shaft.map(s => s.d)) * k, y = 44 + R; p.axes3(24, y + 6, ySign(m));
+  if (m.support.type === 'simple') { for (const s of ['a', 'b']) { const seg = m.shaft[Math.max(0, b.findIndex((v, i) => i > 0 && m.support[s] <= v) - 1)]; p.bearing(X(m.support[s]), y + seg.d * k, m.support.thrust === s); } }
+  else p.wall(X(m.support.type === 'fixL' ? 0 : L), y, R + 14, m.support.type === 'fixL');
+  drawShaft(p, m, X, y, k);
+  m.shaft.forEach((s, i) => p.text((X(b[i]) + X(b[i + 1])) / 2, y - s.d * k - 6, `*φ*${n(s.d)}` + (s.d0 ? `/*φ*${n(s.d0)}` : ''), { size: 11 }));
+  const y1 = y + R + 42; if (m.shaft.length > 1) m.shaft.forEach((s, i) => p.dim(X(b[i]), X(b[i + 1]), y1, n(s.L), y + R + 24));
+  const yT = m.shaft.length > 1 ? y1 + 30 : y1; p.dim(X(0), X(L), yT, n(L), y + R + 24);
+  return { svg: p.svg(yT + 14), w: W0, h: yT + 14, placed: p.placed };
+}
+
+function torqueGlyph(p, x, y, pos, label, R = 16, side = false) {
+  p.path(`M${f(x - 3)} ${f(y + R - 1)}A${f(3 + R / 4)} ${f(R)} 0 1 1 ${f(x + 3)} ${f(y + R - 1)}`, 1.3); pos ? p.head(x - 4, y + R - 2, Math.PI * 0.35, 6) : p.head(x + 4, y + R - 2, Math.PI * 0.65, 6);
+  p.block(x - 4 - R / 4, y - R, 8 + R / 2, 2 * R); side ? p.text(x + 38, y + 18, label, { size: 12, anchor: 'start' }) : p.text(x, y - R - 5, label, { size: 11 });
+}
+/** 三行计算简图：铅垂面、水平面、扭矩与轴向力 */
+function figLoads(m, res, o = {}) {
+  const p = new Pen(W0, o), X = scaleX(m, W0, ML, MR), L = res.L, rows = [['V', '铅垂面 *xy*'], ['H', '水平面 *xz*'], ['T', '扭矩与轴向力']];
+  const isT = res.prims.some(q => q.k === 'T' || (q.k === 'N' && q.v)), lt = letters(m); let y = 76, idx = 0;
+  const big = Math.max(1, ...res.prims.filter(q => q.k === 'F').map(q => Math.abs(q.v)));
+  for (const [plane, title] of rows) {
+    if (plane === 'T' && !isT) continue;
+    p.text(4, y - 60, `(${'abc'[idx++]}) ${title}`, { anchor: 'start', size: 12, fixed: true });
+    const sign = plane === 'H' ? 1 : ySign(m);
+    p.line(X(0), y, X(L), y, 2.6); p.axes(20, y + 14 * sign, plane === 'H' ? 'z' : 'y', sign);
+    if (m.support.type === 'simple') { if (plane !== 'T') for (const s of ['a', 'b']) p.bearing(X(m.support[s]), y + 1, m.support.thrust === s); }
+    else { p.wall(X(m.support.type === 'fixL' ? 0 : L), y, 18, m.support.type === 'fixL'); }
+    for (const o of lt) p.text(X(o.x) + (plane === 'T' ? 15 : 8), y + 13, `*${o.s}*`, { size: 12, tries: [[plane === 'T' ? -30 : -16, 0], [8, 0], [-22, 0]] });
+    for (const q of res.prims) {
+      const x = X(q.x);
+      if (q.plane === plane && q.k === 'F') {
+        // 箭头取物理方向，不随坐标选择翻转；向上的支反力箭头避开轴承符号。
+        const ratio = Math.abs(q.v) / big, up = q.v > 0, belowBearing = up && q.react && m.support.type === 'simple';
+        const y2 = y + (belowBearing ? 21 : up ? 1.5 : -1.5);
+        const y1 = y2 + (belowBearing ? 18 + 12 * ratio : (up ? 1 : -1) * (24 + 18 * ratio));
+        p.arrow(x, y1, x, y2);
+        const label = (q.name ? `*F*_${q.name.slice(1)}_=` : '') + n(Math.abs(q.v));
+        p.text(x + 5, up ? y1 + 3 : y1 + 6, label + ' N', { size: 11, anchor: 'start' });
+      }
+      if (q.plane === plane && q.k === 'M') {
+        const cw = q.v > 0; p.path(`M${f(x - 11)} ${y + 10}A15 15 0 1 1 ${f(x + 11)} ${y + 10}`, 1.2); cw ? p.head(x + 10, y + 11, Math.PI * 0.72) : p.head(x - 10, y + 11, Math.PI * 0.28);
+        p.block(x - 15, y - 15, 30, 25); p.text(x, y - 19, `${n(Math.abs(q.v) / 1e3)} N·m`, { size: 11 });
+      }
+      if (q.plane === plane && q.k === 'Q') {
+        const x2 = X(q.b), qm = Math.max(Math.abs(q.q1), Math.abs(q.q2)) || 1, N = Math.max(3, Math.round((x2 - x) / 16)), tail = v => y + v / qm * 24; // 向下的力画在轴线上方
+        p.line(x, tail(q.q1), x2, tail(q.q2), 1, 'data-q="1"');
+        for (let i = 0; i <= N; i++) { const v = q.q1 + (q.q2 - q.q1) * i / N, xi = x + (x2 - x) * i / N; if (Math.abs(tail(v) - y) > 7) { p.line(xi, tail(v), xi, y, 0.9); p.head(xi, y + Math.sign(v) * 1.5, v < 0 ? Math.PI / 2 : -Math.PI / 2, 5); } }
+        p.text((x + x2) / 2, q.q1 + q.q2 < 0 ? y - 29 : y + 37, q.q1 === q.q2 ? `*q*=${n(Math.abs(q.q1))} N/mm` : `*q*=${n(Math.abs(q.q1))}～${n(Math.abs(q.q2))} N/mm`, { size: 11 });
+      }
+      if (plane === 'T' && q.k === 'T') torqueGlyph(p, x, y, q.v > 0, `${n(Math.abs(q.v) / 1e3)} N·m`);
+      if (plane === 'T' && q.k === 'N' && q.v) { const s = Math.sign(q.v); p.arrow(x + s * 4, y + 25, x + s * 34, y + 25); p.line(x, y, x, y + 28, 0.6); p.text(x + s * 19, y + 39, `${n(Math.abs(q.v))} N`, { size: 11 }); }
+    }
+    y += plane === 'T' ? 50 : 136;
+  }
+  return { svg: p.svg(y - (isT ? 0 : 74)), w: W0, h: y - (isT ? 0 : 74), placed: p.placed };
+}
+
+const BANDS = {
+  FV: ['*F*_Sy_', 'N', 1], FH: ['*F*_Sz_', 'N', 1], MV: ['*M*_V_', 'N·m', 1e3], MH: ['*M*_H_', 'N·m', 1e3],
+  M: ['*M*', 'N·m', 1e3], T: ['*T*', 'N·m', 1e3], N: ['*F*_N_', 'N', 1], Mca: ['*M*_ca_', 'N·m', 1e3],
+};
+const diagramKeys = m => [...(m.showShear ? ['FV', 'FH'] : []), 'MV', 'MH', 'M', 'T', 'N', ...(m.checks.eqM ? ['Mca'] : [])];
+/** 叠放的内力图。keys 指定要画的量；o 可覆盖宽度与边距以便与界面画布对齐 */
+function figDiagrams(m, res, keys, o = {}) {
+  const W = o.W || W0, ml = o.ml ?? ML, mr = o.mr ?? MR, p = new Pen(W, o), X = scaleX(m, W, ml, mr), H = o.band || 36, lt = letters(m);
+  const sign = m.diagramPositive === 'down' ? -1 : 1;
+  let y = 6, idx = 0;
+  const use = keys.filter(k => res.curve.some(c => Math.abs(c[k]) > 1e-6));
+  for (const key of use) {
+    const [name, unit, div] = BANDS[key], pts = res.curve, mx = Math.max(...pts.map(c => Math.abs(c[key]))), pos = pts.some(c => c[key] > mx * 1e-6), neg = pts.some(c => c[key] < -mx * 1e-6);
+    // 纵轴方向只影响纸面位置，内力的代数值及左右极限不变。
+    const above = sign > 0 ? pos : neg, below = sign > 0 ? neg : pos;
+    const y0 = y + (above ? H : 0) + (sign > 0 ? 28 : 20), Y = v => y0 - sign * v / mx * H;
+    const tip = y0 - sign * ((pos ? H : 0) + 26);
+    p.arrow(X(0), y0 + sign * (neg ? H : 0), X(0), tip, 1);
+    p.arrow(X(0), y0, X(res.L) + 26, y0, 1); p.text(X(res.L) + 24, y0 + 13, '*x*', { size: 12, fixed: true });
+    p.text(X(0) - 7, tip + 4 * sign + 3, `${name}/(${unit})`.replace('/(N)', '/N'), { anchor: 'end', size: 12, fixed: true }); p.text(X(0) - 5, y0 + 4, '*O*', { anchor: 'end', size: 11, fixed: true });
+    if (!o.plain) p.text(4, y0 + 4, `(${'abcdefgh'[idx++]})`, { anchor: 'start', size: 12, fixed: true });
+    const combined = key === 'M' || key === 'Mca';
+    const at = x => { const s = internalAt(res.prims, x); return combined ? moments(m, s)[key] : s[key]; };
+    let d = `M${f(X(0))} ${f(y0)}`;
+    for (const [i, c] of pts.entries()) {
+      // 即使分量线性变化，合成和当量弯矩也不一定是直线。在相邻截面之间补点，不跨越跳变。
+      if (combined && i) {
+        const x0 = pts[i - 1].x, steps = Math.ceil((X(c.x) - X(x0)) / 5);
+        for (let j = 1; j < steps; j++) {
+          const x = x0 + (c.x - x0) * j / steps;
+          d += `L${f(X(x))} ${f(Y(at(x)))}`;
+        }
+      }
+      d += `L${f(X(c.x))} ${f(Y(c[key]))}`;
+    }
+    d += `L${f(X(res.L))} ${f(y0)}`;
+    // 教材画法：图形内用垂直于轴线的细线
+    for (let x = X(0) + 4; x < X(res.L); x += 7) { const v = at((x - ml) / (W - ml - mr) * res.L); if (Math.abs(v / mx) > 0.02) p.thin(x, y0, x, Y(v), 0.45); }
+    p.path(d, 1.6);
+    const lab = [];
+    for (const e of res.events) { const [a, b] = ['-', '+'].map(s => pts.find(c => Math.abs(c.x - e) < 1e-6 && c.side === s)?.[key] ?? 0); if (Math.abs(a - b) > mx * 1e-3) lab.push([e, a, -1], [e, b, 1]); else lab.push([e, a, 0]); }
+    const top = pts.reduce((a, c) => (Math.abs(c[key]) > Math.abs(a[key]) * (1 + 1e-6) ? c : a)); if (!lab.some(q => Math.abs(q[0] - top.x) < 1e-6)) lab.push([top.x, top[key], 0]);
+    const flat = key === 'T' || key === 'N' || key[0] === 'F', done = [];
+    lab.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    for (const [x, v, side] of lab) {
+      if (Math.abs(v) < mx * 5e-3 || done.some(q => Math.abs(q[1] - v) < mx * 5e-3 && (flat || Math.abs(X(q[0]) - X(x)) < 40))) continue;
+      // 折线上的中间点（非折点）不标注
+      if (!flat && !side) { const e = 1e-3 * res.L, l = at(x - e), r = at(x + e); if (x > e && x < res.L - e && Math.abs(l + r - 2 * v) < mx * 1e-5 && x !== top.x) continue; }
+      done.push([x, v]);
+      // 突变处：左极限值标在左侧，右极限值标在右侧
+      const both = side && lab.filter(q => q[0] === x && Math.abs(q[1]) > mx * 5e-3).length > 1;
+      const dy = sign * v > 0 ? -12 : 12, labelY = Y(v) + (dy < 0 ? -4 : 12);
+      if (both) p.text(X(x) + side * 4, labelY, n(v / div), { size: 11, anchor: side < 0 ? 'end' : 'start', tries: [[side * 8, 0], [side * 14, 0], [0, dy]] });
+      else p.text(X(x), labelY, n(v / div), { size: 11, tries: [[20, 0], [-20, 0], [0, dy]] });
+    }
+    for (const q of lt) p.text(X(q.x), y0 + (below && !above ? -4 : 12), `*${q.s}*`, { size: 11, tries: [[-8, 0], [8, 0], [-14, 0], [14, 0]] });
+    y = y0 + (below ? H : 0) + (sign > 0 ? 20 : 28);
+  }
+  return { svg: p.svg(y + 4), w: W, h: y + 4, keys: use, placed: p.placed };
+}
+
+const proj = (V, H) => [-0.62 * H, -V + 0.45 * H]; // y 向上，z 斜向左下（指向读者）
+/** 空间受力图。mode='full' 画轴的真实外形与零件；'simple' 把轴画成一条线、把力简化到轴线上 */
+function figScene(m, res, o = {}) {
+  const W = o.W || W0, sel = o.sel, simple = o.mode === 'simple', L = length(m), p = new Pen(W, o), X = scaleX(m, W, ML, MR), b = bounds(m), k = simple ? 0 : radiusScale(m, W, ML + MR, 84);
+  const y = simple ? 128 : 150, rAt = x => m.shaft[segAt(m, Math.max(0, Math.min(L, x)))].d * k, num = (v, u) => `${n(Math.abs(v || 0))} ${u}`;
+  const open = (id, name) => p.out.push(!o.live ? '<g>' : `<g class="item${sel === id ? ' sel' : ''}" data-item="${id}" tabindex="0" role="button" aria-label="${esc(name)}">`), close = () => p.out.push('</g>'), hit = (x, y1, w, h) => o.live && p.out.push(`<rect x="${f(x)}" y="${f(y1)}" width="${f(w)}" height="${f(h)}" fill="transparent"/>`);
+  p.axes3(24, 42, ySign(m));
+  const sup = () => { if (m.support.type === 'simple') for (const s of ['a', 'b']) { const x = X(m.support[s] || 0), r = rAt(m.support[s]) + (simple ? 1.5 : 0); open('sup' + s, '支承 ' + s.toUpperCase()); hit(x - 14, y + r, 28, 22); p.bearing(x, y + r, m.support.thrust === s); close(); } else p.wall(X(m.support.type === 'fixL' ? 0 : L), y, simple ? 24 : 58, m.support.type === 'fixL'); };
+  sup();
+  if (simple) { p.line(X(0), y, X(L), y, 3.2, 'data-seg="0"'); for (const q of m.feats) { open(q.id, q.name); hit(X(q.x), y - 6, X(q.x + q.len) - X(q.x), 12); p.thin(X(q.x), y - 4, X(q.x + q.len), y - 4, 1, 'stroke-dasharray="3 2"'); close(); } }
+  else drawShaft(p, m, X, y, k, '#fff', sel);
+  const kd = Math.min(k, 66 / (Math.max(1, ...m.loads.map(l => l.d || l.D || 0)) / 2));
+  const vec = (x, y0, V, H, len, from, label) => { const [dx, dy] = proj(V, H), h = Math.hypot(dx, dy) || 1, ux = dx / h, uy = dy / h, s = from ? 1 : -1, tx = x + s * ux * len, ty = y0 + s * uy * len; from ? p.arrow(x, y0, tx, ty) : p.arrow(tx, ty, x, y0); if (label) p.text(tx + s * ux * 9, ty + s * uy * 9 + 4, label, { size: 12, anchor: Math.abs(ux) < 0.3 ? 'middle' : s * ux > 0 ? 'start' : 'end' }); };
+  // cw 指图面上的转向；水平面从上方看，正力偶（z→x）在图面上为逆时针
+  const arcM = (x, r, cw, fl, label) => { p.path(`M${f(x - r * 0.8)} ${f(y + r * 0.5 * fl)}A${f(r)} ${f(r * fl)} 0 1 1 ${f(x + r * 0.8)} ${f(y + r * 0.5 * fl)}`, 1.4); cw ? p.head(x + r * 0.8, y + r * 0.5 * fl, Math.PI * 0.72) : p.head(x - r * 0.8, y + r * 0.5 * fl, Math.PI * 0.28); p.block(x - r, y - r * fl, 2 * r, 6); p.text(x, y - r * fl - 6, label, { size: 12 }); };
+  const parts = m.loads.map((l, i) => { if (res.ok) return res.loads[i]; const t = givenTorque(l); return { l, ...decompose(l, Number.isFinite(t) ? t : 0) }; });
+  const big = Math.max(1, ...parts.flatMap(q => [Math.abs(q.v.Fy || 0), Math.abs(q.v.Fz || 0)]));
+  m.loads.forEach((l, i) => {
+    const x = X(+l.x || 0), a = (l.ang || 0) * Math.PI / 180, V = Math.sin(a), H = Math.cos(a), R = rAt(+l.x || 0), { v, prims } = parts[i], T = v.T || 0; open(l.id, l.name);
+    if (l.type === 'dist') {
+      const x2 = X(l.x + (l.len || 0)), N = Math.max(2, Math.round((x2 - x) / 18)), qm = Math.max(Math.abs(l.q1), Math.abs(l.q2)) || 1, [dx, dy] = proj(V, H), tail = [];
+      const side = l.q1 + l.q2 < 0 ? -1 : 1, surface = side * R;
+      for (let j = 0; j <= N; j++) { const q = (l.q1 + (l.q2 - l.q1) * j / N) / qm * 38, xi = x + (x2 - x) * j / N, tx = xi - dx * surface, ty = y - dy * surface; tail.push(`${f(tx - dx * q)} ${f(ty - dy * q)}`); if (Math.abs(q) > 6) p.arrow(tx - dx * q, ty - dy * q, tx, ty, 1); }
+      p.path('M' + tail.join('L'), 1.1); hit(x, y - Math.max(R, 8), x2 - x, 2 * Math.max(R, 8));
+      const label = `*q*=${n(Math.abs(l.q1))}${l.q1 === l.q2 ? '' : '～' + n(Math.abs(l.q2))} N/mm`;
+      p.text((x + x2) / 2 - dx * side * (R + 46), y - dy * side * (R + 46) + 4, label, { size: 12 });
+    } else if (simple) {
+      hit(x - 12, y - 20, 24, 40);
+      for (const [c, val, PV, PH] of [['y', v.Fy, 1, 0], ['z', v.Fz, 0, 1]]) if (val) {
+        const s = Math.sign(val);
+        vec(x, y, PV * s, PH * s, 44 + 22 * Math.abs(val) / big, false, `*F*_${c}${i + 1}_=${num(val, 'N')}`);
+      }
+      for (const q of prims) if (q.k === 'M') arcM(x, 34, (q.v > 0) === (q.plane === 'V'), q.plane === 'H' ? 0.5 : 1, `*M*_e${q.plane}${i + 1}_=${num(q.v / 1e3, 'N·m')}`);
+      if (T) torqueGlyph(p, x, y, T > 0, `*T*_${i + 1}_=${num(T / 1e3, 'N·m')}`, 22, prims.length > 1);
+      const N = prims.find(q => q.k === 'N'); if (N?.v) { const s = Math.sign(N.v); p.arrow(x + s * 6, y + 9, x + s * 58, y + 9, 1.5); p.text(x + s * 40, y + 23, `*F*_x${i + 1}_=${num(N.v, 'N')}`, { size: 12 }); }
+      p.block(x - 2, y - 2, 4, 4); p.out.push(`<circle cx="${f(x)}" cy="${y}" r="2.6" fill="currentColor"/>`);
+    } else {
+      if (l.type === 'force') {
+        const s = Math.sign(l.F), [dx, dy] = proj(V * s, H * s);
+        hit(x - 10, y - R, 20, 2 * R);
+        if (s) vec(x - dx * R, y - dy * R, V * s, H * s, 46, false, `*F*=${num(l.F, 'N')}`);
+        else p.text(x, y - R - 7, '*F*=0 N');
+      }
+      if (l.type === 'couple') { hit(x - 12, y - R, 24, 2 * R); arcM(x, R + 16, (l.M >= 0) === (l.plane === 'V'), l.plane === 'H' ? 0.6 : 1, `*M*_e_=${num(l.M, 'N·m')}`); }
+      if (l.type === 'axial') {
+        const s = Math.sign(l.F);
+        hit(x - 6, y - R, 12, 2 * R);
+        if (s) p.arrow(x, y, x + s * 46, y, 2);
+        p.text(x + s * 26, y - 8, `*F*=${num(l.F, 'N')}`, { size: 12 });
+      }
+      if (l.type === 'torque') { hit(x - 12, y - R - 10, 24, 2 * R + 20); torqueGlyph(p, x, y, l.auto ? T > 0 : l.T > 0, `*T*=${l.auto && !res.ok ? '?' : n(Math.abs(T) / 1e3)} N·m`, R + 12); }
+      if (l.type === 'ecc') {
+        const e = Math.max(R + 14, Math.min(74, (l.e || 0) * k * 2)), [dx, dy] = proj(V, H), px = x + dx * e, py = y + dy * e, s = Math.sign(l.F);
+        hit(x - 9, y - R, 18, 2 * R);
+        p.line(x, y, px, py, 4, 'opacity=".55"');
+        if (!s) p.text(px, py - 7, '*F*=0 N');
+        else if (l.mode === 'trans') vec(px, py, -H * s, V * s, 44, true, `*F*=${num(l.F, 'N')}`);
+        else { p.arrow(px, py, px + s * 46, py); p.text(px + s * 26, py - 7, `*F*=${num(l.F, 'N')}`, { size: 12 }); }
+      }
+      if (l.type === 'gear' || l.type === 'pulley') {
+        const r = Math.max(R + 8, (l.d || l.D || 0) / 2 * kd), w = l.type === 'gear' ? 9 : 11, [dx, dy] = proj(V, H);
+        p.path(`M${f(x - w)} ${f(y - r)}H${f(x + w)}V${f(y + r)}H${f(x - w)}Z`, 1.5, '#fff', 'fill-opacity=".82"'); p.block(x - w, y - r, 2 * w, 2 * r);
+        if (l.type === 'gear') {
+          for (const q of [-r + 4, r - 4]) p.thin(x - w - 4, y + q, x + w + 4, y + q, 0.7, 'stroke-dasharray="8 2 2 2"');
+          const sl = l.kind === 'helical' && l.mode !== 'forces' ? (l.hand === 'R' ? -5 : 5) : 0; for (let g = -r + 9; g < r - 6; g += 6) p.thin(x - w, y + g + sl, x + w, y + g - sl, 0.4);
+          const px = x + dx * r, py = y + dy * r, s = Math.sign(T), radial = Math.sign(v.Fr);
+          if (s) vec(px, py, -H * s, V * s, 40, true, '*F*_t_');
+          if (radial) vec(px, py, -V * radial, -H * radial, 28, false, '*F*_r_');
+          if (v.Fa) { const q = Math.sign(v.Fa); p.arrow(px, py, px + q * 34, py); p.text(px + q * 38, py + 4, '*F*_a_', { size: 12, anchor: q > 0 ? 'start' : 'end' }); }
+        } else {
+          for (const g of [-7, 7]) p.thin(x - w, y + g, x + w, y + g, 0.5);
+          for (const [j, shift, extra] of [[1, 5, 34], [2, -5, 24]]) {
+            const s = Math.sign(v['F' + j]);
+            if (s) vec(x + Math.abs(dy) * shift, y + Math.abs(dx) * shift, V * s, H * s, r + extra, true, `*F*_${j}_`);
+          }
+        }
+        p.text(x, y - r - 6, esc(l.name) === l.name ? l.name.replace(/[*_]/g, '') : '', { size: 11 });
+      }
+    }
+    close();
+  });
+  const yl = simple ? y + 40 : y + 130; for (const q of letters(m)) p.text(X(q.x), simple ? y + 36 : yl, `*${q.s}*`, { size: 13, tries: [[-10, 0], [10, 0]] });
+  const pos = [...new Set([0, L, ...letters(m).map(q => q.x), ...(simple ? [] : b)].map(v => +v.toFixed(3)))].sort((q, w) => q - w); let yd = yl + (simple ? (parts.some(q => q.v.Fy > 0) ? 72 : 40) : 26); // 向上的力画在轴线下方，尺寸线让开
+  if (pos.length > 2) { for (let i = 0; i + 1 < pos.length; i++) p.dim(X(pos[i]), X(pos[i + 1]), yd, n(pos[i + 1] - pos[i]), yd - 8); yd += 28; }
+  p.dim(X(0), X(L), yd, n(L), yd - 18);
+  return { svg: p.svg(yd + 16), w: W, h: yd + 16, placed: p.placed };
+}
+
+return { FONT, n, rich, atHeight, markSvg, Pen, letters, scaleX, radiusScale, drawShaft, W0, ML, MR, figShaft, figLoads, diagramKeys, figDiagrams, figScene };
+})();
+$m.editor = (() => {
+const { atHeight, markSvg } = $m.figs;
+// 报告图编辑。控点、选框和加宽的命中区只在预览 DOM 中添加，不写进导出 SVG。
+
+
+const tools = [
+  ['', '选择', 'M3 2L16 10L10 11L7 17Z'],
+  ['text', '文字', 'M3 6V3H15V6M9 3V15M6 15H12'],
+  ['arrow', '箭头', 'M3 15L15 3M6 3H15V12'],
+  ['line', '直线', 'M3 15L15 3'],
+  ['rect', '矩形', 'M2 4H16V14H2Z'],
+  ['ellipse', '椭圆', 'M2 9a7 5.5 0 1 0 14 0a7 5.5 0 1 0 -14 0'],
+];
+const target = '[data-l],[data-mark]';
+const clamp = (v, lo, hi) => +Math.max(lo, Math.min(hi, v)).toFixed(1);
+const boxShape = a => a.kind === 'ellipse' || a.kind === 'rect';
+const largeEnough = a => boxShape(a) ? Math.min(Math.abs(a.x2 - a.x), Math.abs(a.y2 - a.y)) >= 5
+  : Math.hypot(a.x2 - a.x, a.y2 - a.y) >= 8;
+const point = (svg, event) => {
+  const { width, height } = svg.viewBox.baseVal;
+  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return { x: clamp(p.x, 3, width - 3), y: clamp(p.y, 3, height - 3) };
+};
+
+// 在 svg 上捕获，拖出原图或拖过其他对象时也能完成同一笔。
+function drag(svg, event, update, end) {
+  const move = e => update(point(svg, e));
+  const escape = e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    stop(e);
+  };
+  const stop = e => {
+    window.removeEventListener('keydown', escape, true);
+    svg.removeEventListener('pointermove', move);
+    svg.removeEventListener('pointerup', stop);
+    svg.removeEventListener('pointercancel', stop);
+    if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+    end(e.type === 'pointerup');
+  };
+  svg.setPointerCapture(event.pointerId);
+  window.addEventListener('keydown', escape, true);
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerup', stop);
+  svg.addEventListener('pointercancel', stop);
+}
+
+function figureEditor(root, getModel, figSet, save) {
+  const $ = s => document.querySelector(s), input = $('#markText');
+  const hint = $('#figHint').textContent;
+  const fs = () => getModel().figFs || 1;
+  let tool = '', pick = null, node = null, typing = false;
+  const settings = () => getModel().figs[pick.id];
+  const mark = () => settings()?.marks?.[pick.index];
+  const text = () => mark()?.text ?? settings()?.edits?.[pick.key]?.text ?? pick.key.replace(/#\d+$/, '');
+  const prop = name => $(`[data-prop="${name}"]`);
+
+  $('#pens').innerHTML = tools.map(([type, label, path]) =>
+    `<button data-tool="${type}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="${path}"/></svg>${label}</button>`).join('');
+  function controls() {
+    root.classList.toggle('drawing', !!tool);
+    for (const b of $('#pens').children) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+    $('#properties').hidden = !pick;
+    $('#markHint').hidden = !!pick;
+    $('#figHint').textContent = !pick ? hint : node.matches('text')
+      ? '用 *斜体*、_下标_ 排版，回车完成。改字不影响计算。'
+      : '拖动线条移位，拖动圆点调整形状。';
+    if (!pick) {
+      $('#markHint').textContent = !tool ? '点选图中文字可改写，拖动可移位，方向键微调。'
+        : tool === 'text' ? '在图上点击放置文字，按 Esc 取消。' : '在图上拖动绘制，选中后可拖动两端的圆点。';
+      return;
+    }
+    const a = mark(), isText = !a || a.kind === 'text';
+    input.hidden = $('#sizeField').hidden = !isText;
+    $('#widthField').hidden = $('#dashField').hidden = isText;
+    $('#reverse').hidden = a?.kind !== 'arrow';
+    $('#resetLabel').hidden = !!a;
+    $('#deleteMark').hidden = !a;
+    prop('color').value = a?.color || settings()?.edits?.[pick.key]?.color || '#000000';
+    if (isText) {
+      if (document.activeElement !== input) input.value = text();
+      prop('size').value = Math.round(+node.getAttribute('font-size') / fs());
+    } else {
+      prop('width').value = a.width;
+      prop('dash').checked = !!a.dash;
+    }
+  }
+  function handles(a) {
+    root.querySelectorAll('[data-end]').forEach(t => t.remove());
+    if (!a || a.kind === 'text') return;
+    const svg = node.ownerSVGElement, m = atHeight(a, svg.viewBox.baseVal.height);
+    for (const i of ['', '2']) svg.insertAdjacentHTML('beforeend',
+      `<circle data-end="${i}" cx="${m['x' + i]}" cy="${m['y' + i]}" r="4.5"/>`);
+  }
+  function select(t, nextTool = '') {
+    node?.classList.remove('on');
+    node = t;
+    tool = nextTool;
+    pick = null;
+    if (node) {
+      const { l, mark } = node.dataset;
+      pick = { id: node.closest('figure').dataset.fig, key: l, index: mark === undefined ? null : +mark };
+      node.classList.add('on');
+    }
+    handles(pick && mark());
+    controls();
+  }
+  const clear = () => select(null);
+  function refresh(focus, container = root) {
+    let next = null;
+    for (const t of container.querySelectorAll(target)) {
+      t.setAttribute('tabindex', '0');
+      if (t.matches('g[data-mark]')) {
+        const hit = t.firstElementChild.cloneNode();
+        hit.setAttribute('stroke', 'transparent');
+        hit.setAttribute('stroke-width', '10');
+        hit.removeAttribute('stroke-dasharray');
+        t.prepend(hit);
+      }
+      if (pick && t.closest('figure').dataset.fig === pick.id &&
+          (pick.key ? t.dataset.l === pick.key : +t.dataset.mark === pick.index)) next = t;
+    }
+    select(next, tool);
+    if (focus) node?.focus({ preventScroll: true });
+  }
+  function edit(patch, merge = false) {
+    if (mark()) Object.assign(mark(), patch);
+    else {
+      const edits = figSet(pick.id).edits ??= {};
+      Object.assign(edits[pick.key] ??= {}, patch);
+    }
+    save(pick.id, merge);
+  }
+  function remove() {
+    if (!pick || !mark()) return;
+    const { id, index } = pick;
+    settings().marks.splice(index, 1);
+    clear();
+    save(id);
+  }
+  $('#pens').onclick = e => {
+    const b = e.target.closest('button');
+    if (b) select(null, b.dataset.tool === tool ? '' : b.dataset.tool);
+  };
+  $('#properties').onchange = e => {
+    const t = e.target, key = t.dataset.prop;
+    if (key) edit({ [key]: key === 'dash' ? t.checked : key === 'color' ? t.value : +t.value });
+  };
+  input.oninput = () => {
+    if (!input.value.trim()) return;
+    edit({ text: input.value }, typing);
+    typing = true;
+  };
+  input.onblur = () => {
+    typing = false;
+    if (pick && !input.value.trim() && node.matches('text')) input.value = text();
+  };
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); node.focus({ preventScroll: true }); }
+  };
+  $('#reverse').onclick = () => {
+    const { x, y, x2, y2 } = mark();
+    edit({ x: x2, y: y2, x2: x, y2: y });
+  };
+  $('#deleteMark').onclick = remove;
+  $('#resetLabel').onclick = () => {
+    const o = settings(), { id } = pick;
+    delete o?.edits?.[pick.key];
+    delete o?.labels?.[pick.key];
+    clear();
+    save(id);
+  };
+  $('#finishMark').onclick = clear;
+
+  function insert(id, a) {
+    const marks = figSet(id).marks ??= [];
+    pick = { id, index: marks.push(a) - 1 };
+    tool = '';
+    save(id);
+    if (a.kind === 'text') { input.focus(); input.select(); }
+    else node.focus({ preventScroll: true });
+  }
+  function draw(svg, e) {
+    const id = svg.closest('figure').dataset.fig;
+    const a = { kind: tool, ...point(svg, e), height: svg.viewBox.baseVal.height, color: '#1457a8' };
+    if (a.kind === 'text') return insert(id, { ...a, text: '文字标注', size: 14 });
+    const draft = document.createElementNS(svg.namespaceURI, 'g');
+    svg.append(draft);
+    a.width = 1.5;
+    drag(svg, e, p => {
+      a.x2 = p.x; a.y2 = p.y;
+      draft.innerHTML = markSvg(a, 'draft');
+    }, ok => {
+      draft.remove();
+      if (!ok) clear();
+      else if (largeEnough(a)) insert(id, a);
+    });
+  }
+  function resize(svg, e, end) {
+    const a = atHeight(mark(), svg.viewBox.baseVal.height);
+    drag(svg, e, p => {
+      const next = { ...a, ['x' + end]: p.x, ['y' + end]: p.y };
+      if (!largeEnough(next)) return;
+      Object.assign(a, next);
+      node.outerHTML = markSvg(a, pick.index);
+      node = svg.querySelector(`[data-mark="${pick.index}"]`);
+      handles(a);
+    }, ok => {
+      if (ok) edit(a); else save(pick.id);
+      node.focus({ preventScroll: true });
+    });
+  }
+  function offset(dx, dy) {
+    const b = node.getBBox(), { width, height } = node.ownerSVGElement.viewBox.baseVal;
+    return [clamp(dx, 2 - b.x, width - b.x - b.width - 2), clamp(dy, 2 - b.y, height - b.y - b.height - 2)];
+  }
+  function move(dx, dy) {
+    if (!dx && !dy) return;
+    if (mark()) {
+      const a = atHeight(mark(), node.ownerSVGElement.viewBox.baseVal.height);
+      // 文字在边缘可能已被排版器移入图内，从实际显示位置开始拖动。
+      if (a.kind === 'text') {
+        a.x = +node.getAttribute('x'); a.y = +node.getAttribute('y');
+      } else {
+        a.x2 += dx; a.y2 += dy;
+      }
+      a.x += dx; a.y += dy;
+      edit(a);
+    } else {
+      const labels = figSet(pick.id).labels ??= {}, [x, y] = labels[pick.key] || [0, 0];
+      labels[pick.key] = [+(x + dx).toFixed(1), +(y + dy).toFixed(1)];
+      save(pick.id);
+    }
+  }
+  root.addEventListener('pointerdown', e => {
+    if (e.button || !e.isPrimary) return;
+    const svg = e.target.closest('.fs svg'), t = e.target.closest(target);
+    if (!svg) { if (pick) clear(); return; }
+    e.preventDefault();
+    if (tool) return draw(svg, e);
+    if (e.target.hasAttribute('data-end')) return resize(svg, e, e.target.dataset.end);
+    if (!t) return clear();
+    t.focus({ preventScroll: true });
+    select(t);
+    const start = point(svg, e);
+    let dx = 0, dy = 0;
+    drag(svg, e, p => {
+      [dx, dy] = offset(p.x - start.x, p.y - start.y);
+      t.setAttribute('transform', `translate(${dx} ${dy})`);
+      svg.querySelectorAll('[data-end]').forEach(h => h.setAttribute('transform', t.getAttribute('transform')));
+    }, ok => {
+      t.removeAttribute('transform');
+      handles(mark());
+      if (ok && Math.hypot(dx, dy) > 0.5) move(dx, dy);
+    });
+  });
+  root.addEventListener('focusin', e => {
+    const t = e.target.closest(target);
+    if (t && t !== node) select(t);
+  });
+  root.addEventListener('dblclick', e => {
+    if (node?.matches('text') && e.target.closest('.fs svg') === node.ownerSVGElement) { input.focus(); input.select(); }
+  });
+  window.addEventListener('keydown', e => {
+    if (!$('#dlg').open || e.isComposing) return;
+    if (e.key === 'Escape' && (tool || pick)) { e.preventDefault(); clear(); return; }
+    if (!pick || /INPUT|SELECT/.test(e.target.tagName)) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return; }
+    if (!e.target.closest(target)) return;
+    if (e.key === 'Enter' && node.matches('text')) { e.preventDefault(); input.focus(); input.select(); return; }
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    move(...offset(...d.map(v => v * (e.shiftKey ? 5 : 1))));
+  });
+  return { refresh, clear };
+}
+
+return { figureEditor };
+})();
+$m.report = (() => {
+const { distPart, internalAt, segAt, surfaceName } = $m.calc;
+const { diagramKeys, figDiagrams, figLoads, figScene, figShaft, letters } = $m.figs;
+const { STYLES, styleOf, ySign } = $m.model;
+const { parseTex } = $m.tex;
+const { FIT, KEY, SB, SURFACES } = $m.tables;
+// 由模型与计算结果生成报告块。文字中的 $…$ 为公式。
+
+
+
+
+
+
+/** 数字 → TeX（4 位有效数字） */
+function N(v, sig = 4) {
+  if (!Number.isFinite(v)) return '\\text{—}';
+  if (Math.abs(v) < 1e-9) return '0';
+  const a = Math.abs(v);
+  if (a >= 1e7 || a < 1e-3) { const e = Math.floor(Math.log10(a)), q = +(v / 10 ** e).toPrecision(sig); return `${q}\\times 10^{${e}}`; }
+  return String(a >= 1000 ? Math.round(v) : +v.toPrecision(sig));
+}
+const U = u => `\\,\\mathrm{${u}}`, abs = Math.abs;
+const sq = v => (v < -1e-9 ? `\\left(${N(v)}\\right)^{2}` : `${N(v)}^{2}`);
+const signed = (v, body) => (v < -1e-9 ? '-' : '+') + body;
+const lead = s => s.replace(/^\+/, '') || '0';
+
+/** 已知量按原值书写（不四舍五入成 4 位） */
+const G = v => String(+(+v).toPrecision(8));
+const neg = (v, f = N) => (v < 0 ? `\\left(${f(v)}\\right)` : f(v));
+/** 一组代数项 [{ v: 值, s: 代入式 }] → 代入式与逐项乘积 */
+const sum = t => ({ sub: lead(t.map(q => signed(q.v, q.s)).join('')), ev: lead(t.map(q => signed(q.v, N(abs(q.v)))).join('')) });
+
+/** 公式的大致排版宽度（以一个数字为 1） */
+function texWidth(q) {
+  if (typeof q === 'string') q = parseTex(q);
+  if (q.t === 'row') return q.c.reduce((a, c) => a + texWidth(c), 0);
+  if (q.t === 'frac') return Math.max(texWidth(q.a), texWidth(q.b)) + 0.5;
+  if (q.t === 'sqrt' || q.t === 'paren') return texWidth(q.a) + 1.5;
+  if (q.t === 'script') return texWidth(q.a) + 0.7 * Math.max(q.sub ? texWidth(q.sub) : 0, q.sup ? texWidth(q.sup) : 0);
+  return q.k === 'text' ? 2 * q.s.length : q.k === 'o' ? (/^\s$/.test(q.s) ? 0.4 : 1.7) : q.s.length * 1.1;
+}
+/** 写一条计算。简要：公式=代入=结果；详细：公式=代入=逐步演算=结果，一行放不下时在等号处换行 */
+function writer(b, detail) {
+  const p = text => b.push({ t: 'p', text }), eq = (...a) => a.forEach(tex => b.push(detail ? { t: 'eq', tex, ind: 2 } : { t: 'eq', tex }));
+  function calc(lhs, sym, given, steps, result) {
+    if (!detail) return eq([lhs, sym, steps[0], result].filter(Boolean).join('='));
+    if (given) p(`代入 ${given}：`);
+    const parts = [sym, ...steps, result].filter((q, i, l) => q && q !== l[i - 1]), lines = [lhs]; let w = texWidth(lhs);
+    for (const q of parts) { const d = texWidth(q) + 1.7; if (w + d > 64 && !(lines.length === 1 && lines[0] === lhs)) { lines.push(`=${q}`); w = d + 4; } else { lines[lines.length - 1] += `=${q}`; w += d; } }
+    lines.forEach((tex, i) => b.push({ t: 'eq', tex, ind: i ? 4 : 2, more: i < lines.length - 1 }));
+  }
+  /** 同一内容只详算一次；再次出现时返回 true */
+  const seen = new Set(), again = key => { if (!detail) return false; const q = seen.has(key); seen.add(key); return q; };
+  return { b, detail, p, eq, calc, again };
+}
+
+function loadSteps(o, i, w, sy) {
+  const { p, eq, calc, detail } = w, { l, v } = o, k = i + 1, T = abs(v.T || 0), s = Math.sign(v.T) || 1, th = (l.ang || 0) * Math.PI / 180, sn = Math.sin(th), cs = Math.cos(th), A = `${G(l.ang || 0)}^{\\circ}`;
+  const where = `（$x=${G(l.x)}${U('mm')}$）`, NN = x => N(x) + U('N'), NM = x => N(x / 1e3) + U('N·m');
+  /** F_y、F_z 由各力投影得到：list 为 [符号, 力的记号, 数值, 'sin'|'cos'|1] */
+  const project = (Y, Z) => {
+    if (sy < 0) Y = Y.map(([g, ...rest]) => [-g, ...rest]);
+    if (!detail) return eq(`F_{y${k}}=${NN(sy * v.Fy)},\\quad F_{z${k}}=${NN(v.Fz)}`);
+    for (const [c, list, res] of [['y', Y, sy * v.Fy], ['z', Z, v.Fz]]) {
+      const val = f => (f === 'sin' ? sn : f === 'cos' ? cs : 1);
+      calc(`F_{${c}${k}}`, lead(list.map(([g, q, , f]) => (g < 0 ? '-' : '+') + q + (f === 1 ? '' : `\\${f}\\theta`)).join('')), c === 'y' ? `$\\theta=${A}$，${list.map(([, q, F]) => `$${q}=${NN(F)}$`).join('，')}` : '',
+        [lead(list.map(([g, , F, f]) => (g < 0 ? '-' : '+') + neg(F) + (f === 1 ? '' : `\\times\\${f} ${A}`)).join('')), lead(list.map(([g, , F, f]) => signed(g * F * val(f) || 0, N(abs(F * val(f))))).join(''))], NN(res));
+    }
+  };
+  const couple = (sym, given, F, r) => {
+    if (!v.MV && !v.MH) return;
+    p('轴向力向轴线平移，附加力偶矩（顺时针为正）为'); const M = F * r;
+    calc(`M_{e${k}}`, sym, given, [`${neg(F)}\\times ${G(r)}${U('N·mm')}`], NM(M));
+    if (detail) { calc(`M_{eV${k}}`, `M_{e${k}}\\sin\\theta`, '', [`${neg(M / 1e3)}\\times\\sin ${A}`], NM(v.MV)); calc(`M_{eH${k}}`, `M_{e${k}}\\cos\\theta`, '', [`${neg(M / 1e3)}\\times\\cos ${A}`], NM(v.MH)); }
+    else eq(`M_{eV${k}}=${NM(v.MV)},\\quad M_{eH${k}}=${NM(v.MH)}`);
+  };
+  const weight = l.G ? [[-1, 'G', l.G, 1]] : [];
+  if (l.type === 'force') { p(`${k}. ${l.name}${where}：$F=${G(l.F)}${U('N')}$，方位角 $\\theta=${A}$。`); project([[1, 'F', l.F, 'sin']], [[1, 'F', l.F, 'cos']]); }
+  if (l.type === 'dist') {
+    const same = l.q1 === l.q2, Q = (l.q1 + l.q2) / 2 * l.len;
+    p(`${k}. ${l.name}（$x=${G(l.x)}\\text{～}${G(l.x + l.len)}${U('mm')}$）：集度 $q=${same ? G(l.q1) : `${G(l.q1)}\\text{～}${G(l.q2)}`}${U('N/mm')}$，方位角 $\\theta=${A}$${detail ? '。' : `，合力 $F_{q}=${NN(Q)}$。`}`);
+    if (detail) {
+      calc(`F_{q${k}}`, same ? 'ql' : '\\frac{q_{1}+q_{2}}{2}l', `$l=${G(l.len)}${U('mm')}$`, [same ? `${neg(l.q1, G)}\\times ${G(l.len)}` : `\\frac{${G(l.q1)}+${neg(l.q2, G)}}{2}\\times ${G(l.len)}`], NN(Q));
+      if (Q) { const xc = l.x + l.len * (l.q1 + 2 * l.q2) / 3 / (l.q1 + l.q2); calc('x_{C}', same ? 'x_{1}+\\frac{l}{2}' : 'x_{1}+\\frac{l}{3}\\times\\frac{q_{1}+2q_{2}}{q_{1}+q_{2}}', '', [same ? `${G(l.x)}+\\frac{${G(l.len)}}{2}` : `${G(l.x)}+\\frac{${G(l.len)}}{3}\\times\\frac{${G(l.q1)}+2\\times ${neg(l.q2, G)}}{${G(l.q1)}+${neg(l.q2, G)}}`], N(xc) + U('mm')); }
+      eq(`F_{y${k}}=${sy < 0 ? '-' : ''}F_{q${k}}\\sin ${A}=${NN(sy * Q * sn)},\\quad F_{z${k}}=F_{q${k}}\\cos ${A}=${NN(abs(Q * cs) < 1e-9 ? 0 : Q * cs)}`);
+    }
+  }
+  if (l.type === 'couple') p(`${k}. ${l.name}${where}：作用在${l.plane === 'V' ? '铅垂' : '水平'}面内，$M_{e}=${G(l.M)}${U('N·m')}$（顺时针为正）。`);
+  if (l.type === 'torque') p(`${k}. ${l.name}${where}：$T=${NM(v.T)}$${l.auto ? '（由扭矩平衡 $\\sum T=0$ 确定）' : ''}。`);
+  if (l.type === 'axial') p(`${k}. ${l.name}${where}：$F_{x}=${G(l.F)}${U('N')}$（向右为正）。`);
+  if (l.type === 'ecc') {
+    p(`${k}. ${l.name}${where}：$F=${G(l.F)}${U('N')}$，偏心距 $e=${G(l.e)}${U('mm')}$，偏心臂方位角 $\\theta=${A}$，${l.mode === 'trans' ? '力垂直于偏心臂，向轴线平移后得横向力和扭矩' : '力平行于轴线'}。`);
+    if (l.mode === 'trans') { project([[-1, 'F', l.F, 'cos']], [[1, 'F', l.F, 'sin']]); calc(`T_{${k}}`, 'Fe', '', [`${neg(l.F, G)}\\times ${G(l.e)}${U('N·mm')}`], NM(v.T)); } else couple('Fe', '', l.F, l.e);
+  }
+  if (l.type === 'gear') {
+    p(`${k}. ${l.name}${where}：分度圆直径 $d=${G(l.d)}${U('mm')}$，啮合点方位角 $\\theta=${A}$。`);
+    if (l.mode === 'P') calc('T', '9550\\frac{P}{n}', `$P=${G(l.P)}${U('kW')}$，$n=${G(l.n)}${U('r/min')}$`, [`9550\\times\\frac{${G(l.P)}}{${G(l.n)}}`], NM(T));
+    if (l.mode === 'auto') p(`由扭矩平衡 $\\sum T=0$ 得 $T=${NM(T)}$。`);
+    if (l.mode === 'forces' || l.mode === 'Ft') {
+      if (l.mode === 'forces') eq(`F_{t}=${G(l.Ft)}${U('N')},\\quad F_{r}=${G(l.Fr)}${U('N')},\\quad F_{a}=${G(l.Fa)}${U('N')}`);
+      calc('T', 'F_{t}\\frac{d}{2}', `$F_{t}=${G(l.Ft)}${U('N')}$，$d=${G(l.d)}${U('mm')}$`, [`${G(l.Ft)}\\times\\frac{${G(l.d)}}{2}`, `${N(T)}${U('N·mm')}`], NM(T));
+    } else calc('F_{t}', '\\frac{2T}{d}', `$T=${NM(T)}=${N(T)}${U('N·mm')}$，$d=${G(l.d)}${U('mm')}$`, [`\\frac{2\\times ${N(T)}}{${G(l.d)}}`, `\\frac{${N(2 * T)}}{${G(l.d)}}`], NN(v.Ft));
+    if (l.mode !== 'forces') {
+      const h = l.kind === 'helical', al = l.alpha * Math.PI / 180, be = l.beta * Math.PI / 180, F = N(v.Ft), a = `${G(l.alpha)}^{\\circ}`, B = `${G(l.beta)}^{\\circ}`;
+      if (h) { calc('F_{r}', '\\frac{F_{t}\\tan\\alpha_{n}}{\\cos\\beta}', `$F_{t}=${F}${U('N')}$，$\\alpha_{n}=${a}$，$\\beta=${B}$`, [`\\frac{${F}\\times\\tan ${a}}{\\cos ${B}}`, `\\frac{${F}\\times ${N(Math.tan(al))}}{${N(Math.cos(be))}}`], NN(v.Fr)); calc('F_{a}', 'F_{t}\\tan\\beta', '', [`${F}\\times\\tan ${B}`, `${F}\\times ${N(Math.tan(be))}`], NN(abs(v.Fa))); if (v.Fa) p(`轮齿为${l.hand === 'R' ? '右' : '左'}旋，按左右手定则，轴向力向${v.Fa > 0 ? '右' : '左'}。`); }
+      else calc('F_{r}', 'F_{t}\\tan\\alpha', `$F_{t}=${F}${U('N')}$，$\\alpha=${a}$`, [`${F}\\times\\tan ${a}`, `${F}\\times ${N(Math.tan(al))}`], NN(v.Fr));
+    }
+    if (l.G) p(`计入零件自重 $G=${G(l.G)}${U('N')}$。`);
+    p(detail ? `沿坐标轴分解。啮合点在 $\\theta=${A}$ 处，径向力指向轴心，圆周力垂直于半径且产生${s > 0 ? '正' : '负'}向扭矩：` : '沿坐标轴分解：');
+    project([[-s, 'F_{t}', v.Ft, 'cos'], [-1, 'F_{r}', v.Fr, 'sin'], ...weight], [[s, 'F_{t}', v.Ft, 'sin'], [-1, 'F_{r}', v.Fr, 'cos']]);
+    couple('F_{a}\\frac{d}{2}', `$F_{a}=${NN(v.Fa)}$（向右为正），$d=${G(l.d)}${U('mm')}$`, v.Fa, l.d / 2);
+  }
+  if (l.type === 'pulley') {
+    p(`${k}. ${l.name}${where}：直径 $D=${G(l.D)}${U('mm')}$，带拉力方位角 $\\theta=${A}$（紧、松边近似平行）。`);
+    if (l.mode === 'auto') p(`由扭矩平衡 $\\sum T=0$ 得 $T=${NM(T)}$。`);
+    if (l.mode === 'F') calc('T', '\\left(F_{1}-F_{2}\\right)\\frac{D}{2}', `$F_{1}=${G(l.F1)}${U('N')}$，$F_{2}=${G(l.F2)}${U('N')}$`, [`\\left(${G(l.F1)}-${G(l.F2)}\\right)\\times\\frac{${G(l.D)}}{2}`, `${N(T)}${U('N·mm')}`], NM(T));
+    else {
+      p(`已知 $F_{1}/F_{2}=${G(l.k)}$，由 $T=(F_{1}-F_{2})D/2$ 得`);
+      calc('F_{2}', `\\frac{2T}{D\\left(${G(l.k)}-1\\right)}`, `$T=${N(T)}${U('N·mm')}$，$D=${G(l.D)}${U('mm')}$`, [`\\frac{2\\times ${N(T)}}{${G(l.D)}\\times\\left(${G(l.k)}-1\\right)}`, `\\frac{${N(2 * T)}}{${N(l.D * (l.k - 1))}}`], NN(v.F2));
+      calc('F_{1}', `${G(l.k)}F_{2}`, '', [`${G(l.k)}\\times ${N(v.F2)}`], NN(v.F1));
+    }
+    calc('F_{Q}', 'F_{1}+F_{2}', '', [`${N(v.F1)}+${N(v.F2)}`], NN(v.Q)); if (l.G) p(`计入零件自重 $G=${G(l.G)}${U('N')}$。`); project([[1, 'F_{Q}', v.Q, 'sin'], ...weight], [[1, 'F_{Q}', v.Q, 'cos']]);
+  }
+}
+
+function torqueBalance(r, w) {
+  const t = r.prims.filter(q => q.k === 'T' && !q.react); if (!t.length || !w.detail) return;
+  w.p('**扭矩平衡校验**（右端看逆时针为正）：'); w.calc('\\sum T', '', '', [sum(t.map(q => ({ v: q.v / 1e3, s: N(abs(q.v / 1e3)) }))).sub], r.R.T ? `${N(-r.R.T / 1e3)}${U('N·m')}\\text{（由固定端平衡）}` : `0`);
+}
+
+function reactions(m, r, w) {
+  const { p, eq, calc, detail, b } = w, simple = m.support.type === 'simple', o = simple ? m.support.a : m.support.type === 'fixL' ? 0 : r.L;
+  for (const [pl, c, name] of [['V', 'y', '铅垂面'], ['H', 'z', '水平面']]) {
+    const ext = r.prims.filter(q => !q.react && q.plane === pl); p(`**${name}：**${ext.length ? '' : '无外载荷，支反力为零。'}`); if (!ext.length) continue;
+    // 力平衡按显示坐标投影，力矩平衡仍按图上实际方向取矩。
+    const sign = pl === 'V' ? ySign(m) : 1;
+    const mom = [], frc = [];
+    for (const q of ext) {
+      const F = q.k === 'F' ? q.v : q.k === 'Q' ? distPart(q, q.b).F : 0;
+      const arm = q.k === 'F' ? q.x - o : q.k === 'Q' ? q.b - o - (F ? distPart(q, q.b).M / F : 0) : 0;
+      if (F) { frc.push({ v: sign * F, s: N(abs(F)) }); if (abs(arm) > 1e-9) mom.push({ v: F * arm, s: `${N(abs(F))}\\times ${N(abs(arm))}` }); }
+      if (q.k === 'M') mom.push({ v: -q.v, s: N(abs(q.v)) });
+    }
+    const join = (t, k = 's') => t.map(q => signed(q.v, k === 's' ? q.s : N(abs(q.v)))).join(''), minus = t => sum(t.map(q => ({ v: -q.v, s: q.s })));
+    if (simple) {
+      const l = m.support.b - m.support.a, B = `F_{B${c}}`, A = `F_{A${c}}`, RB = sign * r.R['FB' + c], RA = sign * r.R['FA' + c];
+      const momentB = (sign < 0 ? '-' : '') + B;
+      eq(`\\sum M_{A}=0:\\quad ${momentB}\\times ${G(l)}${join(mom)}=0`);
+      if (detail) { if (mom.length) eq(`${momentB}\\times ${G(l)}${join(mom, 'v')}=0`); const q = sign < 0 ? sum(mom) : minus(mom); calc(B, '', '', [`\\frac{${q.sub}}{${G(l)}}`, `\\frac{${q.ev}}{${G(l)}}`, `\\frac{${N(RB * l)}}{${G(l)}}`], N(RB) + U('N')); }
+      else eq(`${B}=${N(RB)}${U('N')}`);
+      eq(`\\sum F_{${c}}=0:\\quad ${A}+${B}${join(frc)}=0`);
+      if (detail) calc(A, '', '', [sum([...frc, { v: RB, s: N(abs(RB)) }].map(q => ({ v: -q.v, s: q.s }))).sub], N(RA) + U('N')); else eq(`${A}=${N(RA)}${U('N')}`);
+      if (detail) p(`校核 $\\sum M_{B}=0$：$${lead(sum([{ v: -sign * RA * l, s: `${N(abs(RA))}\\times ${G(l)}` }, ...ext.map(q => { const F = q.k === 'F' ? q.v : q.k === 'Q' ? distPart(q, q.b).F : 0, x = q.k === 'Q' && F ? q.b - distPart(q, q.b).M / F : q.x; return q.k === 'M' ? { v: -q.v, s: N(abs(q.v)) } : { v: F * (x - m.support.b), s: `${N(abs(F))}\\times ${N(abs(x - m.support.b))}` }; }).filter(q => q.v)]).sub)}\\approx 0$，支反力正确。`);
+    } else {
+      eq(`\\sum F_{${c}}=0:\\quad F_{A${c}}${join(frc)}=0`); if (detail) calc(`F_{A${c}}`, '', '', [minus(frc).sub], N(sign * r.R['FA' + c]) + U('N')); else eq(`F_{A${c}}=${N(sign * r.R['FA' + c])}${U('N')}`);
+      eq(`\\sum M_{A}=0:\\quad -M_{A${c}}${join(mom)}=0`); if (detail) calc(`M_{A${c}}`, '', '', [sum(mom).sub, sum(mom).ev + U('N·mm')], N(r.R['MA' + c] / 1e3) + U('N·m')); else eq(`M_{A${c}}=${N(r.R['MA' + c] / 1e3)}${U('N·m')}`);
+    }
+  }
+  if (r.R.Fx) { p('**轴向：**'); eq(`\\sum F_{x}=0:\\quad F_{${r.R.thrust}x}${r.prims.filter(q => q.k === 'N' && !q.react).map(q => signed(q.v, N(abs(q.v)))).join('')}=0`, `F_{${r.R.thrust}x}=${N(r.R.Fx)}${U('N')}`); }
+  if (r.R.T) { p('**扭转：**'); eq(`\\sum T=0:\\quad T_{A}=${N(r.R.T / 1e3)}${U('N·m')}`); }
+  p('负号表示实际方向与坐标轴正向（力）或顺时针方向（力偶）相反。');
+}
+
+function momentTerms(r, pt, pl) {
+  const t = [];
+  for (const p of r.prims) {
+    if (p.plane !== pl) continue;
+    if (p.k === 'Q') { const d = distPart(p, pt.x); if (abs(d.F) > 1e-9) t.push({ v: d.M, s: `${N(abs(d.F))}\\times ${N(abs(d.M / d.F))}` }); continue; }
+    if (!(pt.side === '-' ? p.x < pt.x - 1e-9 : p.x <= pt.x + 1e-9)) continue;
+    if (p.k === 'F' && pt.x - p.x > 1e-9) t.push({ v: p.v * (pt.x - p.x), s: `${N(abs(p.v))}\\times ${N(pt.x - p.x)}` });
+    if (p.k === 'M') t.push({ v: p.v, s: N(abs(p.v)) });
+  }
+  return t;
+}
+/** 某截面的 M_V、M_H、M、T、F_N */
+function internalEqs(r, d, w) {
+  const { calc, eq, detail } = w, M = Math.hypot(d.MV, d.MH);
+  if (w.again(`I${d.x.toFixed(4)}|${N(d.MV)}|${N(d.MH)}|${N(d.T)}|${N(d.N)}`)) return w.p(`内力同前：$M=${N(M / 1e3)}${U('N·m')}$，$T=${N(d.T / 1e3)}${U('N·m')}$${d.N ? `，$F_{N}=${N(d.N)}${U('N')}$` : ''}。`);
+  for (const [pl, v] of [['V', d.MV], ['H', d.MH]]) {
+    const t = momentTerms(r, d, pl), q = sum(t);
+    if (!detail) eq(`M_{${pl}}=${q.sub}=${N(v)}${U('N·mm')}`); else if (!t.length || abs(v) < 1e-3) eq(`M_{${pl}}=${t.length > 1 ? `${q.sub}=` : ''}0`); else calc(`M_{${pl}}`, '', '', [q.sub, t.length > 1 ? q.ev : ''], `${N(v)}${U('N·mm')}=${N(v / 1e3)}${U('N·m')}`);
+  }
+  if (detail && M < 1e-3) eq('M=0'); else calc('M', '\\sqrt{M_{V}^{2}+M_{H}^{2}}', '', [`\\sqrt{${sq(d.MV / 1e3)}+${sq(d.MH / 1e3)}}`, detail ? `\\sqrt{${N((d.MV / 1e3) ** 2)}+${N((d.MH / 1e3) ** 2)}}` : ''], `${N(M / 1e3)}${U('N·m')}`);
+  if (detail) {
+    for (const [k, nm, u, f] of [['T', 'T', 'N·m', 1e3], ['N', 'F_{N}', 'N', 1]]) {
+      const t = r.prims.filter(q => q.k === k && (d.side === '-' ? q.x < d.x - 1e-9 : q.x <= d.x + 1e-9)).map(q => ({ v: q.v / f, s: N(abs(q.v / f)) }));
+      if (k === 'T' || t.length) calc(nm, t.length ? `-\\sum ${k === 'T' ? 'T_{i}' : 'F_{xi}'}` : '', '', [t.length ? `-\\left(${sum(t).sub}\\right)` : `0${U(u)}`], t.length ? `${N(d[k] / f)}${U(u)}` : '');
+    }
+  } else eq(`T=${N(abs(d.T) / 1e3)}${U('N·m')}${d.N ? `,\\quad F_{N}=${N(d.N)}${U('N')}` : ''}`);
+}
+function sectionEqs(m, s, w) {
+  if (w.again(`S${s.d}|${s.d0}|${s.key ? s.key.id : ''}`)) return w.p(`截面系数同前：$W=${N(s.W)}${U('mm')}^{3}$，$W_{t}=${N(s.Wt)}${U('mm')}^{3}$。`);
+  const ho = s.d0 ? `\\left[1-\\left(\\frac{${G(s.d0)}}{${G(s.d)}}\\right)^{4}\\right]` : '', hs = s.d0 ? '\\left(1-\\alpha^{4}\\right)' : '', key = s.key;
+  const kf = key ? '-\\frac{bt\\left(d-t\\right)^{2}}{2d}' : '', kn = key ? `-\\frac{${G(key.b)}\\times ${G(key.t)}\\times ${G(s.d - key.t)}^{2}}{2\\times ${G(s.d)}}` : '';
+  const given = [`$d=${G(s.d)}${U('mm')}$`, s.d0 && `$\\alpha=d_{0}/d=${N(s.d0 / s.d)}$`, key && `$b=${G(key.b)}${U('mm')}$，$t=${G(key.t)}${U('mm')}$`].filter(Boolean).join('，');
+  for (const [nm, c, val, gv] of [['W', m.approxW ? '0.1' : '\\frac{\\pi}{32}', s.W, given], ['W_{t}', m.approxW ? '0.2' : '\\frac{\\pi}{16}', s.Wt, '']])
+    w.calc(nm, `${c}d^{3}${hs}${kf}`, gv, [`${c}\\times ${G(s.d)}^{3}${ho}${kn}`, w.detail && key ? `${N(val + s.cut)}-${N(s.cut)}` : ''], `${N(val)}${U('mm')}^{3}`);
+}
+function stressEqs(d, w) {
+  const F = N(abs(d.N)), A = N(d.sec.A);
+  if (d.N && w.detail) w.eq(`A=${A}${U('mm')}^{2}`);
+  w.calc('\\sigma', `\\frac{M}{W}${d.N ? '+\\frac{\\left|F_{N}\\right|}{A}' : ''}`, '', [`\\frac{${N(d.M)}}{${N(d.sec.W)}}${d.N ? `+\\frac{${F}}{${A}}` : ''}`, w.detail && d.N ? `${N(d.sb)}+${N(d.sn)}` : ''], `${N(d.sigma)}${U('MPa')}`);
+  w.calc('\\tau', '\\frac{T}{W_{t}}', '', [`\\frac{${N(abs(d.T))}}{${N(d.sec.Wt)}}`], `${N(d.tau)}${U('MPa')}`);
+}
+function theoryEq(d, k, w) {
+  const c = k === 3 ? 4 : 3, alt = !d.N && !d.sec.key ? `=\\frac{\\sqrt{M^{2}+${k === 3 ? '' : '0.75'}T^{2}}}{W}` : '', v = k === 3 ? d.r3 : d.r4;
+  w.calc(`\\sigma_{r${k}}`, `\\sqrt{\\sigma^{2}+${c}\\tau^{2}}${alt}`, '', [`\\sqrt{${N(d.sigma)}^{2}+${c}\\times ${N(d.tau)}^{2}}`, w.detail ? `\\sqrt{${N(d.sigma ** 2)}+${N(c * d.tau ** 2)}}` : ''], `${N(v)}${U('MPa')}`);
+}
+function ncaEq(m, d, w) {
+  const Mc = d.Mca;
+  w.calc('M_{ca}', '\\sqrt{M^{2}+\\left(\\alpha T\\right)^{2}}', '', [`\\sqrt{${N(d.M)}^{2}+\\left(${G(m.alphaT)}\\times ${N(abs(d.T))}\\right)^{2}}`], N(Mc) + U('N·mm'));
+  w.calc('\\sigma_{ca}', '\\frac{M_{ca}}{W}', '', [`\\frac{${N(Mc)}}{${N(d.sec.W)}}`], N(d.ca) + U('MPa'));
+}
+
+/** 系数来源（仅详细过程）：写出查表与线性插值 */
+function coefEqs(m, s, w) {
+  const { p, calc } = w, sb = m.mat.sb, ov = m.overrides?.[s.id] || {}, f = m.feats.find(q => q.id === s.id), i = SB.findIndex(v => v >= sb);
+  const table = (nm, row, final) => {
+    if (i <= 0 || SB[i] === sb) return p(`$${nm}$：$\\sigma_{b}=${G(sb)}${U('MPa')}$，查表得 $${nm}=${N(final)}$。`);
+    const [a, z, k1, k2] = [SB[i - 1], SB[i], row[i - 1], row[i]]; p(`$${nm}$：查表，$\\sigma_{b}=${a}${U('MPa')}$ 时为 $${k1}$，$\\sigma_{b}=${z}${U('MPa')}$ 时为 $${k2}$，按 $\\sigma_{b}=${G(sb)}${U('MPa')}$ 线性插值：`);
+    calc(nm, '', '', [`${k1}+\\frac{${k2}-${k1}}{${z}-${a}}\\times\\left(${G(sb)}-${a}\\right)`], N(final));
+  };
+  if (ov.ks > 0 || ov.kt > 0) p(`有效应力集中系数取给定值：$k_{\\sigma}=${N(s.c.ks)}$，$k_{\\tau}=${N(s.c.kt)}$。`);
+  else if (w.again(`K${f ? f.type + f.kind : s.id}`)) p(`有效应力集中系数同前：$k_{\\sigma}=${N(s.c.ks)}$，$k_{\\tau}=${N(s.c.kt)}$。`);
+  else if (f) { const rows = f.type === 'key' ? [KEY[f.kind], KEY.T] : FIT[f.kind]; table('k_{\\sigma}', rows[0], s.c.ks); table('k_{\\tau}', rows[1], s.c.kt); }
+  else if (s.id.startsWith('shoulder')) {
+    const j = +s.id.slice(8), D = Math.max(m.shaft[j].d, m.shaft[j + 1].d), d = Math.min(m.shaft[j].d, m.shaft[j + 1].d), q = m.shaft[j].r || 0.2;
+    w.eq(`\\frac{D-d}{r}=\\frac{${G(D)}-${G(d)}}{${G(q)}}=${N((D - d) / q)},\\quad\\frac{r}{d}=\\frac{${G(q)}}{${G(d)}}=${N(q / d)}`);
+    p(`由 $(D-d)/r$、$r/d$ 和 $\\sigma_{b}=${G(sb)}${U('MPa')}$ 查圆角有效应力集中系数表并线性插值，得 $k_{\\sigma}=${N(s.c.ks)}$，$k_{\\tau}=${N(s.c.kt)}$。`);
+  } else p('该处无应力集中，$k_{\\sigma}=k_{\\tau}=1$。');
+  p(`${ov.es > 0 || ov.et > 0 ? '尺寸系数取给定值' : `由 $d=${G(s.pt.sec.d)}${U('mm')}$（${m.mat.kind === 'alloy' ? '合金钢' : '碳钢'}）查尺寸系数表`}：$\\varepsilon_{\\sigma}=${N(s.c.es)}$，$\\varepsilon_{\\tau}=${N(s.c.et)}$。`);
+  const B = SURFACES[m.surface][1], lo = sb < 800 ? 0 : 1, sx = [400, 800, 1200];
+  if (ov.beta > 0 || w.again('beta') || B[lo] === B[lo + 1] || sb <= 400 || sb >= 1200 || sb === 800) p(`表面质量系数（${surfaceName(m.surface)}）$\\beta=${N(s.c.beta)}$。`);
+  else { p(`表面质量系数（${surfaceName(m.surface)}）：$\\sigma_{b}=${sx[lo]}${U('MPa')}$ 时为 $${B[lo]}$，$${sx[lo + 1]}${U('MPa')}$ 时为 $${B[lo + 1]}$，线性插值：`); calc('\\beta', '', '', [`${B[lo]}+\\frac{${B[lo + 1]}-${B[lo]}}{${sx[lo + 1]}-${sx[lo]}}\\times\\left(${G(sb)}-${sx[lo]}\\right)`], N(s.c.beta)); }
+}
+function fatigueEqs(m, s, w) {
+  const { p, eq, calc, detail } = w, q = s.pt, mt = m.mat; sectionEqs(m, q.sec, w); if (detail) coefEqs(m, s, w);
+  calc('\\sigma_{a}', '\\frac{M}{W}', '', [`\\frac{${N(q.M)}}{${N(q.sec.W)}}`], `${N(s.sa)}${U('MPa')}`);
+  if (s.sm) calc('\\sigma_{m}', '\\frac{\\left|F_{N}\\right|}{A}', '', [`\\frac{${N(abs(q.N))}}{${N(q.sec.A)}}`], `${N(s.sm)}${U('MPa')}`);
+  calc('\\tau', '\\frac{T}{W_{t}}', '', [`\\frac{${N(abs(q.T))}}{${N(q.sec.Wt)}}`], `${N(q.tau)}${U('MPa')}`);
+  eq(`\\tau_{a}=${{ pulse: '\\frac{\\tau}{2}=', sym: '\\tau=', static: '' }[m.torqueCycle]}${N(s.ta)}${U('MPa')},\\quad\\tau_{m}=${{ pulse: '\\frac{\\tau}{2}=', sym: '', static: '\\tau=' }[m.torqueCycle]}${N(s.tm)}${U('MPa')}`);
+  p('综合影响系数：');
+  for (const [g, k, e, K] of [['\\sigma', s.c.ks, s.c.es, s.Ks], ['\\tau', s.c.kt, s.c.et, s.Kt]])
+    m.kForm === 'liu' ? calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}\\beta}`, '', [`\\frac{${N(k)}}{${N(e)}\\times ${N(s.c.beta)}}`], N(K)) : calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}}+\\frac{1}{\\beta}-1`, '', [`\\frac{${N(k)}}{${N(e)}}+\\frac{1}{${N(s.c.beta)}}-1`, detail ? `${N(k / e)}+${N(1 / s.c.beta)}-1` : ''], N(K));
+  const safety = (g, lim, K, a, ps, mm, S) => Number.isFinite(S) && calc(`S_{${g}}`, `\\frac{${g}_{-1}}{K_{${g}}${g}_{a}+\\psi_{${g}}${g}_{m}}`, `$${g}_{-1}=${G(lim)}${U('MPa')}$，$\\psi_{${g}}=${G(ps)}$`, [`\\frac{${G(lim)}}{${N(K)}\\times ${N(a)}+${G(ps)}\\times ${N(mm)}}`, detail ? `\\frac{${G(lim)}}{${N(K * a + ps * mm)}}` : ''], N(S));
+  safety('\\sigma', mt.s1, s.Ks, s.sa, s.psiS, s.sm, s.Ss); safety('\\tau', mt.t1, s.Kt, s.ta, s.psiT, s.tm, s.St);
+  if (Number.isFinite(s.Ss) && Number.isFinite(s.St)) calc('S', '\\frac{S_{\\sigma}S_{\\tau}}{\\sqrt{S_{\\sigma}^{2}+S_{\\tau}^{2}}}', '', [`\\frac{${N(s.Ss)}\\times ${N(s.St)}}{\\sqrt{${N(s.Ss)}^{2}+${N(s.St)}^{2}}}`, detail ? `\\frac{${N(s.Ss * s.St)}}{${N(Math.hypot(s.Ss, s.St))}}` : ''], N(s.S));
+  else p(`该截面只有${Number.isFinite(s.Ss) ? '弯曲' : '扭转'}变应力，$S=S_{${Number.isFinite(s.Ss) ? '\\sigma' : '\\tau'}}=${N(s.S)}$。`);
+}
+const verdict = (ok, tex) => ({ t: 'p', text: `${tex}，**${ok ? '满足强度条件' : '不满足强度条件'}**。` });
+
+function reportFigure(m, r, id) {
+  const { labels, edits, marks } = m.figs?.[id] || {};
+  const o = { labels, edits, marks, fs: m.figFs || 1 };
+  switch (id) {
+    case 'shaft': return figShaft(m, o);
+    case 'scene': return figScene(m, r, { ...o, mode: m.view });
+    case 'loads': return figLoads(m, r, o);
+    case 'diagrams': return figDiagrams(m, r, diagramKeys(m), o);
+  }
+}
+
+function buildReport(m, r) {
+  const b = [], detail = !!m.detail, w = writer(b, detail), { p, eq } = w, H = (text, lv = 1) => b.push({ t: 'h', lv, text });
+  let ch = 0; const CN = '一二三四五六七八九十', chapter = s => H(`${CN[ch++]}、${s}`);
+  let fig = 0;
+  const figure = (id, cap) => b.push({ t: 'fig', id, ...reportFigure(m, r, id), cap: `图 ${++fig}　${cap}`, scale: m.figs?.[id]?.w || 1, align: m.figs?.[id]?.align || 'center' });
+  let tab = 0; const table = (cap, head, rows, keepNext = false) => b.push({ t: 'table', keepNext, cap: `表 ${++tab}　${cap}`, head, rows });
+  const c = m.checks, lt = letters(m), mt = m.mat, simple = m.support.type === 'simple';
+  const nameAt = x => { const o = lt.find(q => abs(q.x - x) < 1e-6); return o ? `截面 $${o.s}$（$x=${N(x)}${U('mm')}$）` : `$x=${N(x)}${U('mm')}$ 处截面`; };
+
+  const sideName = p => { const [u, v] = ['-', '+'].map(s => internalAt(r.prims, p.x, s)), jump = ['MV', 'MH', 'T', 'N'].some(k => abs(u[k] - v[k]) > 1e-6 * (1 + abs(u[k]))); return jump ? (p.side === '-' ? '左侧' : '右侧') : ''; };
+  b.push({ t: 'title', text: m.title || '轴的强度校核' });
+  chapter('已知条件');
+  const style = STYLES[styleOf(m)];
+  p(`校核风格：${style?.name || '自定义'}。校核项目：${r.checks.map(k => k.name.split(' ')[0]).join('、')}。`);
+  p(`轴总长 $L=${N(r.L)}${U('mm')}$，${simple ? `由轴承 $A$（$x=${N(m.support.a)}${U('mm')}$）和轴承 $B$（$x=${N(m.support.b)}${U('mm')}$）支承，简化为铰支座，轴向力由轴承 $${r.R.thrust}$ 承受` : `${m.support.type === 'fixL' ? '左' : '右'}端 $A$ 固定`}。轴的结构尺寸见图 1。`);
+  figure('shaft', '轴的结构简图（单位：mm）');
+  p(`材料：${mt.name}，$\\sigma_{s}=${N(mt.ss)}${U('MPa')}$${c.fatigue ? `，$\\sigma_{b}=${N(mt.sb)}${U('MPa')}$，$\\sigma_{-1}=${N(mt.s1)}${U('MPa')}$，$\\tau_{-1}=${N(mt.t1)}${U('MPa')}$` : ''}${c.eqM ? `，$[\\sigma_{-1}]=${N(mt.p1)}${U('MPa')}$` : ''}${c.stiff ? `，$E=${N(mt.E)}${U('GPa')}$，$G=${N(mt.G)}${U('GPa')}$` : ''}。`);
+  if (c.th3 || c.th4) m.allow.mode === 'direct' ? p(`许用应力 $[\\sigma]=${N(r.allow)}${U('MPa')}$。`) : (p('许用应力'), eq(`[\\sigma]=\\frac{\\sigma_{s}}{n_{s}}=\\frac{${N(mt.ss)}}{${N(m.allow.ns)}}=${N(r.allow)}${U('MPa')}`));
+  p(`坐标系：$x$ 轴沿轴线向右，$y$ 轴铅垂${ySign(m) > 0 ? '向上' : '向下'}，$z$ 轴水平指向读者。方位角在 $yz$ 平面内由 $+z$ 量向铅垂上方（$${ySign(m) > 0 ? '+' : '-'}y$）。`);
+
+  chapter('外力分析');
+  p(`轴的受力如图 2 所示${m.view === 'simple' ? '（各力已向轴线简化）' : ''}。图 2、图 3 中箭头表示力的实际方向，数值只标大小。`);
+  figure('scene', m.view === 'simple' ? '轴的受力简图' : '轴的受力图');
+  if (detail) p('以下按“公式 → 代入已知量 → 逐步演算 → 结果”书写。为便于阅读，中间数值显示 4 位有效数字，运算按全精度进行，末位可能有微小差异。');
+  r.loads.forEach((o, i) => loadSteps(o, i, w, ySign(m))); torqueBalance(r, w);
+  p('将各力向轴线简化并分解到两个平面，得轴的计算简图，见图 3。'); figure('loads', '轴的计算简图');
+  chapter('求支反力'); reactions(m, r, w);
+
+  chapter('内力分析');
+  p(`取截面左段，铅垂面向上（$${ySign(m) > 0 ? '+' : '-'}y$）、水平面向 $+z$ 的力${m.showShear ? '产生正剪力和正弯矩' : '产生正弯矩'}。顺时针力偶产生正弯矩，轴力以拉为正。图 4 中正值画在基线${m.diagramPositive === 'down' ? '下' : '上'}方。`);
+  if (c.eqM) p(`图中 $M_{ca}$ 为当量弯矩，按折合系数 $\\alpha=${N(m.alphaT)}$ 计算。`);
+  figure('diagrams', '轴的内力图');
+  if (detail) for (const o of lt) {
+    const v = ['-', '+'].map(side => ({ x: o.x, side, ...internalAt(r.prims, o.x, side) })), same = ['MV', 'MH', 'T', 'N'].every(k => abs(v[0][k] - v[1][k]) < 1e-6 * (1 + abs(v[0][k])));
+    const use = o.x < 1e-9 ? [v[1]] : o.x > r.L - 1e-9 ? [v[0]] : same ? [v[1]] : v;
+    for (const q of use) { p(`**截面 $${o.s}$${use.length > 1 ? (q.side === '-' ? ' 左侧' : ' 右侧') : ''}（$x=${G(o.x)}${U('mm')}$）：**`); internalEqs(r, q, w); }
+  }
+  const rows = [];
+  for (const e of [...new Set([...lt.map(o => o.x), ...(r.critical ? [r.critical.x] : [])])].sort((a, z) => a - z)) {
+    const v = ['-', '+'].map(s => internalAt(r.prims, e, s)), same = ['MV', 'MH', 'T', 'N'].every(k => abs(v[0][k] - v[1][k]) < 1e-6 * (1 + abs(v[0][k]))), o = lt.find(q => abs(q.x - e) < 1e-6);
+    (same ? [['', v[0]]] : [['左', v[0]], ['右', v[1]]]).forEach(([s, q]) => rows.push([`${o ? `$${o.s}$` : '危险截面'}${s}`, N(e), ...[q.MV, q.MH, Math.hypot(q.MV, q.MH), q.T].map(z => N(z / 1e3)), N(q.N)].map((t, i) => (i ? `$${t}$` : t))));
+  }
+  table('主要截面的内力', ['截面', '$x$/mm', '$M_{V}$/(N·m)', '$M_{H}$/(N·m)', '$M$/(N·m)', '$T$/(N·m)', '$F_{N}$/N'], rows);
+
+  if (c.th3 || c.th4 || c.eqM) {
+    const theory = c.th3 || c.th4;
+    chapter(theory ? '静强度校核' : '弯扭合成强度校核');
+    H('1. 危险截面的确定', 2);
+    p(`按所选准则逐段比较，圆轴抗弯截面系数按${m.approxW ? '近似' : '精确'}式计算${m.feats.some(f => f.type === 'key') ? '，键槽区单独折减' : ''}。`);
+    if (c.eqM) p(`考虑弯曲和扭转的循环特性，取折合系数 $\\alpha=${N(m.alphaT)}$，当量弯矩 $M_{ca}=\\sqrt{M^{2}+\\left(\\alpha T\\right)^{2}}$。`);
+    const columns = [
+      ['$x$/mm', z => z.x], ['$M$/(N·m)', z => z.M / 1e3], ['$T$/(N·m)', z => abs(z.T) / 1e3],
+    ];
+    if (theory) columns.push(['$\\sigma$/MPa', z => z.sigma], ['$\\tau$/MPa', z => z.tau]);
+    if (c.th3) columns.push(['$\\sigma_{r3}$/MPa', z => z.r3]);
+    if (c.th4) columns.push(['$\\sigma_{r4}$/MPa', z => z.r4]);
+    if (c.eqM) {
+      if (!theory) columns.push(['$W$/mm³', z => z.sec.W], ['$M_{ca}$/(N·m)', z => z.Mca / 1e3]);
+      columns.push(['$\\sigma_{ca}$/MPa', z => z.ca]);
+    }
+    table('各轴段危险截面的应力', ['轴径/mm', ...columns.map(([title]) => title)],
+      r.zoneMax.map(z => [`$\\varphi ${N(z.sec.d)}$${z.sec.key ? '（键槽）' : ''}`, ...columns.map(([, get]) => `$${N(get(z))}$`)]));
+    if (detail) r.zoneMax.forEach((z, i) => {
+      p(`**（${i + 1}）$\\varphi ${G(z.sec.d)}$ 轴段${z.sec.key ? '键槽处' : ''}，${nameAt(z.x)}${sideName(z)}：**`); internalEqs(r, z, w); sectionEqs(m, z.sec, w); if (theory) stressEqs(z, w);
+      if (c.th3) theoryEq(z, 3, w); if (c.th4) theoryEq(z, 4, w); if (c.eqM) ncaEq(m, z, w);
+    });
+    if (c.th3 || c.th4) {
+      const d = c.th3 ? r.d3 : r.d4; H('2. 按强度理论校核', 2);
+      p(`由表 2，危险截面为${nameAt(d.x)}${sideName(d)}，直径 $d=${N(d.sec.d)}${U('mm')}$。`); if (detail) p(`其内力、截面系数和应力已在上面算出：$\\sigma=${N(d.sigma)}${U('MPa')}$，$\\tau=${N(d.tau)}${U('MPa')}$。`); else { internalEqs(r, d, w); sectionEqs(m, d.sec, w); } if (d.N && !detail) eq(`A=${N(d.sec.A)}${U('mm')}^{2}`); if (!detail) stressEqs(d, w);
+      if (c.th3) { p('按第三强度理论（最大切应力理论）：'); theoryEq(d, 3, w); verd(r, 'th3', '\\sigma_{r3}', '[\\sigma]'); }
+      if (c.th4) {
+        p('按第四强度理论（畸变能密度理论）：'); const q = r.d4;
+        if (abs(q.x - d.x) > 1e-6 || q.side !== d.side) { p(`其危险截面为${nameAt(q.x)}${sideName(q)}，$\\sigma=${N(q.sigma)}${U('MPa')}$，$\\tau=${N(q.tau)}${U('MPa')}$。`); }
+        theoryEq(q, 4, w); verd(r, 'th4', '\\sigma_{r4}', '[\\sigma]');
+      }
+    }
+    if (c.eqM) {
+      const d = r.dca; H(`${c.th3 || c.th4 ? 3 : 2}. 按当量弯矩法校核（机械设计）`, 2);
+      p(`危险截面为${nameAt(d.x)}${sideName(d)}，$M=${N(d.M / 1e3)}${U('N·m')}$，$T=${N(abs(d.T) / 1e3)}${U('N·m')}$，$W=${N(d.sec.W)}${U('mm')}^{3}$。`);
+      if (!theory && !detail) { internalEqs(r, d, w); sectionEqs(m, d.sec, w); }
+      ncaEq(m, d, w); verd(r, 'eqM', '\\sigma_{ca}', '[\\sigma_{-1}]');
+    }
+  }
+  function verd(res, id, a, lim) { const k = res.checks.find(q => q.id === id); b.push(verdict(k.pass, `$${a}=${N(k.value)}${U('MPa')}${k.pass ? '\\le' : '\\gt'}${lim}=${N(k.limit)}${U('MPa')}$`)); }
+
+  if (c.fatigue) {
+    chapter('疲劳强度校核');
+    p(`弯曲应力按对称循环处理，轴力引起的正应力为平均应力；扭转切应力按${{ pulse: '脉动循环，$\\tau_{a}=\\tau_{m}=\\tau/2$', sym: '对称循环，$\\tau_{a}=\\tau$，$\\tau_{m}=0$', static: '静应力，$\\tau_{a}=0$，$\\tau_{m}=\\tau$' }[m.torqueCycle]}。表面加工方法为${surfaceName(m.surface)}，$\\psi_{\\sigma}=${N(mt.psi)}$，$\\psi_{\\tau}=${N(mt.psi / 2)}$，许用安全系数 $[S]=${N(m.Sreq)}$。`);
+    table('各危险截面的疲劳安全系数', ['截面', '$x$/mm', '$k_{\\sigma}$', '$k_{\\tau}$', '$\\varepsilon_{\\sigma}$', '$\\varepsilon_{\\tau}$', '$\\beta$', '$S_{\\sigma}$', '$S_{\\tau}$', '$S$'],
+      r.sites.map(s => [s.name, ...[s.pt.x, s.c.ks, s.c.kt, s.c.es, s.c.et, s.c.beta, s.Ss, s.St, s.S].map(v => `$${N(v, 3)}$`)]));
+    const s = r.siteMin, intro = q => `$M=${N(q.M / 1e3)}${U('N·m')}$，$T=${N(abs(q.T) / 1e3)}${U('N·m')}$${q.N ? `，$F_{N}=${N(q.N)}${U('N')}$` : ''}`;
+    if (detail) r.sites.forEach((k, i) => { p(`**（${i + 1}）${k.name}，${nameAt(k.pt.x)}${sideName(k.pt)}：**${intro(k.pt)}。`); fatigueEqs(m, k, w); });
+    p(`安全系数最小的截面为：${s.name}，${nameAt(s.pt.x)}${detail ? '，计算过程见上' : `。该截面 ${intro(s.pt)}`}。`); if (!detail) fatigueEqs(m, s, w);
+    const ok = s.S >= m.Sreq; b.push(verdict(ok, `$S=${N(s.S)}${ok ? '\\ge' : '\\lt'}[S]=${N(m.Sreq)}$`));
+  }
+  if (c.stiff) {
+    chapter('刚度校核'); p('由挠曲线近似微分方程分段积分，由支承条件确定积分常数，再将两平面内的挠度合成（键槽对刚度的影响略去）：');
+    eq(`y''=\\frac{M\\left(x\\right)}{EI},\\quad y=\\sqrt{y_{V}^{2}+y_{H}^{2}}`.replace("''", "^{″}"), `y_{\\max}=${N(r.stiff.ymax)}${U('mm')}\\text{（}x=${N(r.stiff.yx)}${U('mm')}\\text{）}`);
+    if (detail) {
+      p('各轴段的惯性矩与抗弯刚度：');
+      m.shaft.forEach((g, i) => { const h = g.d0 ? `\\left[1-\\left(\\frac{${G(g.d0)}}{${G(g.d)}}\\right)^{4}\\right]` : '', I = Math.PI * (g.d ** 4 - (g.d0 || 0) ** 4) / 64; w.calc(`I_{${i + 1}}`, `\\frac{\\pi d^{4}}{64}${g.d0 ? '\\left(1-\\alpha^{4}\\right)' : ''}`, `$d=${G(g.d)}${U('mm')}$`, [`\\frac{\\pi\\times ${G(g.d)}^{4}}{64}${h}`], `${N(I)}${U('mm')}^{4}`); eq(`EI_{${i + 1}}=${G(mt.E)}\\times 10^{3}\\times ${N(I)}=${N(mt.E * 1e3 * I)}${U('N·mm')}^{2}`); });
+      p('挠度由程序沿轴线分段数值积分求得（每段按辛普森公式积分两次），故此处只给出结果，不列逐点代数式。');
+    }
+    const [ky, kp] = ['y', 'phi'].map(i => r.checks.find(q => q.id === i));
+    p(`$y_{\\max}${ky.pass ? '\\le' : '\\gt'}[y]=${N(ky.limit)}${U('mm')}$，**${ky.pass ? '满足' : '不满足'}刚度条件**。`);
+    if (r.stiff.phi > 0) {
+      const g = m.shaft[segAt(m, r.stiff.phiX)], T = abs(internalAt(r.prims, r.stiff.phiX).T), Ip = Math.PI * (g.d ** 4 - (g.d0 || 0) ** 4) / 32;
+      p(`单位长度扭转角最大处在 $\\varphi ${G(g.d)}$ 轴段：`); w.calc('I_{p}', `\\frac{\\pi d^{4}}{32}${g.d0 ? '\\left(1-\\alpha^{4}\\right)' : ''}`, '', [`\\frac{\\pi\\times ${G(g.d)}^{4}}{32}${g.d0 ? `\\left[1-\\left(\\frac{${G(g.d0)}}{${G(g.d)}}\\right)^{4}\\right]` : ''}`], `${N(Ip)}${U('mm')}^{4}`);
+      w.calc('\\varphi^{′}_{\\max}', '\\frac{T}{GI_{p}}\\times\\frac{180^{\\circ}}{\\pi}', '', [`\\frac{${N(T)}}{${G(mt.G)}\\times 10^{3}\\times ${N(Ip)}}\\times\\frac{180}{\\pi}\\times 10^{3}`], `${N(r.stiff.phi)}^{\\circ}\\mathrm{/m}`);
+    }
+    p(`$\\varphi^{′}_{\\max}${kp.pass ? '\\le' : '\\gt'}[\\varphi^{′}]=${N(kp.limit)}^{\\circ}\\mathrm{/m}$，**${kp.pass ? '满足' : '不满足'}刚度条件**。`);
+  }
+  chapter('结论');
+  table('校核结果汇总', ['校核项目', '计算值', '许用值', '结论'], r.checks.map(k => [k.name.replace('σr3', '$\\sigma_{r3}$').replace('σr4', '$\\sigma_{r4}$').replace('σca', '$\\sigma_{ca}$'), `$${N(k.value)}$ ${k.unit}`, `$${k.ge ? '\\ge' : '\\le'}${N(k.limit)}$ ${k.unit}`, k.pass ? '合格' : '不合格']), true);
+  p(r.pass ? '综上，该轴满足全部所选校核条件，**安全**。' : `综上，该轴**不满足**：${r.checks.filter(k => !k.pass).map(k => k.name.split(' ')[0]).join('、')}。可增大轴径、改用强度更高的材料、调整支承或载荷位置，或减小应力集中。`);
+  if (r.warnings.length) { p('**说明：**'); r.warnings.forEach(w => p(w + '。')); }
+  return arrange(b, m.figs || {});
+}
+/** 按用户设定把图上移或下移若干段；图不越过标题和其他图，保证“见图 n”的顺序不乱 */
+function arrange(b, figs) {
+  for (const id of Object.keys(figs)) {
+    let n = figs[id].shift || 0; const d = Math.sign(n);
+    for (let i = b.findIndex(q => q.id === id); n && i > 0; n -= d, i += d) { const o = b[i + d]; if (!o || o.t === 'fig' || o.t === 'title' || (o.t === 'h' && o.lv === 1)) break; [b[i], b[i + d]] = [o, b[i]]; }
+  }
+  return b;
+}
+
+return { N, reportFigure, buildReport };
+})();
+$m.docx = (() => {
+const { esc, splitInline, toOMML } = $m.tex;
+// 报告块 → .docx（自写 OOXML + 无压缩 ZIP，无第三方依赖）
+
+
+const CRC = Array.from({ length: 256 }, (_, i) => { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = u => { let c = ~0; for (const b of u) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0, cdLen = 0;
+  for (const [name, data] of files) {
+    const nm = enc.encode(name), d = typeof data === 'string' ? enc.encode(data) : data, crc = crc32(d);
+    const common = v => { v.setUint16(0, 20, true); v.setUint16(2, 0x800, true); v.setUint16(4, 0, true); v.setUint16(6, 0, true); v.setUint16(8, 0x21, true); v.setUint32(10, crc, true); v.setUint32(14, d.length, true); v.setUint32(18, d.length, true); v.setUint16(22, nm.length, true); };
+    const h = new Uint8Array(30 + nm.length); let v = new DataView(h.buffer); v.setUint32(0, 0x04034b50, true); common(new DataView(h.buffer, 4)); h.set(nm, 30);
+    const c = new Uint8Array(46 + nm.length); v = new DataView(c.buffer); v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); common(new DataView(c.buffer, 6)); v.setUint32(42, off, true); c.set(nm, 46);
+    parts.push(h, d); cd.push(c); off += h.length + d.length; cdLen += c.length;
+  }
+  const e = new Uint8Array(22), v = new DataView(e.buffer); v.setUint32(0, 0x06054b50, true); v.setUint16(8, cd.length, true); v.setUint16(10, cd.length, true); v.setUint32(12, cdLen, true); v.setUint32(16, off, true);
+  const all = [...parts, ...cd, e], out = new Uint8Array(off + cdLen + 22); let o = 0; for (const a of all) { out.set(a, o); o += a.length; } return out;
+}
+
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const run = (t, b) => `<w:r>${b ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+function inline(s) {
+  let bold = false;
+  return splitInline(s).map(o => (o.tex !== undefined ? toOMML(o.tex) : o.text.split('**').map((t, i) => { if (i) bold = !bold; return t ? run(t, bold) : ''; }).join(''))).join('');
+}
+const para = (style, body, ppr = '') => `<w:p><w:pPr><w:pStyle w:val="${style}"/>${ppr}</w:pPr>${body}</w:p>`;
+function table(b) {
+  // 短汇总表与结论同页，避免结论单独占一页。
+  const keep = b.keepNext ? '<w:keepNext/>' : '';
+  const n = b.head.length, total = 8787, first = n > 8 ? 2.6 : n <= 4 ? 1.6 : 1.3, unit = total / (n - 1 + first), ws = b.head.map((_, i) => Math.round(unit * (i ? 1 : first)));
+  const bd = (k, z) => `<w:${k} w:val="single" w:sz="${z}" w:space="0" w:color="000000"/>`;
+  const row = (cells, head) => `<w:tr><w:trPr><w:cantSplit/>${head ? '<w:tblHeader/>' : ''}</w:trPr>${cells.map((c, i) => `<w:tc><w:tcPr><w:tcW w:w="${ws[i]}" w:type="dxa"/>${head ? `<w:tcBorders>${bd('bottom', 6)}</w:tcBorders>` : ''}<w:vAlign w:val="center"/></w:tcPr>${para('TableText', inline(c), keep)}</w:tc>`).join('')}</w:tr>`;
+  return para('Caption', inline(b.cap), '<w:keepNext/>') + `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${bd('top', 12)}${bd('bottom', 12)}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(b.head, true)}${b.rows.map(r => row(r)).join('')}</w:tbl>` + (b.keepNext ? '' : para('TableText', ''));
+}
+function picture(b, id) {
+  const cx = Math.round(14.6 * 360000 * (b.scale || 1)), cy = Math.round(cx * b.h / b.w), cap = esc(b.cap);
+  const jc = b.align && b.align !== 'center' ? `<w:jc w:val="${b.align}"/>` : '';
+  return para('Figure', `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="图片 ${id}" descr="${cap}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="fig${id}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, '<w:keepNext/>' + jc) + para('Caption', inline(b.cap), jc);
+}
+const style = (id, name, o) => `<w:style w:type="paragraph" ${o.def ? 'w:default="1" ' : ''}w:styleId="${id}"><w:name w:val="${name}"/>${o.def ? '' : '<w:basedOn w:val="Normal"/>'}<w:qFormat/><w:pPr>${o.p || ''}</w:pPr><w:rPr>${o.r || ''}</w:rPr></w:style>`;
+const hei = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="黑体"/>', sz = n => `<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`;
+const STYLES = `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="宋体" w:cs="Times New Roman"/>${sz(21)}<w:lang w:val="en-US" w:eastAsia="zh-CN"/></w:rPr></w:rPrDefault></w:docDefaults>`
+  + style('Normal', 'Normal', { def: 1, p: '<w:spacing w:line="336" w:lineRule="auto"/><w:jc w:val="left"/>' })
+  + style('BodyIndent', 'Body Text Indent', { p: '<w:ind w:firstLineChars="200" w:firstLine="420"/>' })
+  + style('Title', 'Title', { p: '<w:spacing w:before="120" w:after="240"/><w:jc w:val="center"/>', r: hei + sz(36) })
+  + style('Heading1', 'heading 1', { p: '<w:keepNext/><w:spacing w:before="280" w:after="120"/><w:outlineLvl w:val="0"/>', r: hei + sz(28) })
+  + style('Heading2', 'heading 2', { p: '<w:keepNext/><w:spacing w:before="160" w:after="80"/><w:outlineLvl w:val="1"/>', r: hei + sz(24) })
+  + style('Equation', 'Equation', { p: '<w:spacing w:before="40" w:after="40"/><w:jc w:val="center"/>' })
+  + style('Figure', 'Figure', { p: '<w:keepNext/><w:spacing w:before="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>' })
+  + style('Caption', 'caption', { p: '<w:spacing w:before="60" w:after="100"/><w:jc w:val="center"/>', r: sz(18) })
+  + style('TableText', 'Table Text', { p: '<w:spacing w:line="260" w:lineRule="auto"/><w:jc w:val="center"/>', r: sz(18) }) + '</w:styles>';
+
+/** pngs：与 fig 块一一对应的 Uint8Array */
+function toDocx(blocks, pngs) {
+  let k = 0; const media = [];
+  const body = blocks.map((b, i) => {
+    switch (b.t) {
+      case 'title': return para('Title', inline(b.text));
+      case 'h': return para('Heading' + b.lv, inline(b.text));
+      case 'p': return para('BodyIndent', inline(b.text), blocks[i + 1]?.t === 'eq' ? '<w:keepNext/>' : '');
+      case 'eq': return para('Equation', `<m:oMathPara><m:oMathParaPr><m:jc m:val="${b.ind ? 'left' : 'center'}"/></m:oMathParaPr>${toOMML(b.tex)}</m:oMathPara>`, `${b.more ? '<w:keepNext/>' : ''}${b.ind ? `<w:ind w:left="${b.ind * 420}"/><w:jc w:val="left"/>` : ''}`);
+      case 'fig': k++; media.push([`word/media/fig${k}.png`, pngs[k - 1]]); return picture(b, k);
+      case 'table': return table(b);
+    }
+  }).join('');
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
+  const doc = `${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="footer"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1559" w:bottom="1304" w:left="1559" w:header="851" w:footer="794" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  return zip([
+    ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/></Types>`],
+    ['_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ['word/document.xml', doc], ['word/styles.xml', STYLES],
+    ['word/settings.xml', `${XML}<w:settings ${NS}><w:defaultTabStop w:val="420"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><m:mathPr><m:mathFont m:val="Cambria Math"/><m:brkBin m:val="before"/><m:brkBinSub m:val="--"/><m:smallFrac m:val="0"/><m:dispDef/><m:lMargin m:val="0"/><m:rMargin m:val="0"/><m:defJc m:val="centerGroup"/><m:wrapIndent m:val="1440"/><m:intLim m:val="subSup"/><m:naryLim m:val="undOvr"/></m:mathPr></w:settings>`],
+    ['word/footer1.xml', `${XML}<w:ftr ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`],
+    ['word/_rels/document.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="styles" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="settings" Type="${REL}/settings" Target="settings.xml"/><Relationship Id="footer" Type="${REL}/footer" Target="footer1.xml"/>${media.map((_, i) => `<Relationship Id="img${i + 1}" Type="${REL}/image" Target="media/fig${i + 1}.png"/>`).join('')}</Relationships>`],
+    ...media,
+  ]);
+}
+
+return { zip, toDocx };
+})();
+$m.ui = (() => {
+const { bounds, length, migrate, segAt, solve } = $m.calc;
+const { ML, MR, diagramKeys, figDiagrams, figScene, n } = $m.figs;
+const { EXAMPLES, LOAD_DEFAULTS, applyStyle, base, makeLoad, material, newId, readFigures, styleOf, ySign } = $m.model;
+const { MATERIALS, SURFACES, keywaySize } = $m.tables;
+const { figureEditor } = $m.editor;
+const { buildReport, reportFigure } = $m.report;
+const { toDocx } = $m.docx;
+const { esc, splitInline, toMathML } = $m.tex;
+
+
+
+
+
+
+
+
+
+const $ = s => document.querySelector(s), KEY = 'shaft-check-v1';
+let model, res, sel = null, tab = 'par', undo = [], redo = [], hand = {}, view = {};
+const all = () => [...model.loads, ...model.feats], item = id => all().find(o => o.id === id);
+
+// —— 状态 ——
+const snap = () => JSON.stringify(model);
+let last = '';
+function remember(merge = false) {
+  const s = snap(); if (!merge && last && s !== last) { undo.push(last); if (undo.length > 200) undo.shift(); redo = []; }
+  last = s; try { localStorage.setItem(KEY, s); } catch { /* 隐私模式下不保存 */ }
+}
+function changed(panel = true) {
+  remember();
+  draw(panel);
+}
+function restore(from, to) { if (!from.length) return; to.push(snap()); model = JSON.parse(from.pop()); last = snap(); if (!item(sel) && !String(sel).startsWith('sup')) sel = null; try { localStorage.setItem(KEY, last); } catch { /* 同上 */ } draw(); }
+function load(m) {
+  const ok = m && Array.isArray(m.shaft) && m.shaft.length && Array.isArray(m.loads) && Array.isArray(m.feats) && m.support && m.mat;
+  if (!ok) throw new Error('不是本工具保存的文件');
+  m.figs = readFigures(m.figs ?? {});
+  model = migrate(Object.assign(base(), m));
+  sel = null; hand = {}; changed();
+}
+
+// —— 工具栏 ——
+const ICON = {
+  force: 'M15 3V22M15 24l-4-7h8ZM3 26H27', dist: 'M4 6H26M4 6V22M11 6V22M19 6V22M26 6V22M4 24l-2-5h4ZM11 24l-2-5h4ZM19 24l-2-5h4ZM26 24l-2-5h4ZM2 27H28', couple: 'M6 20A10 10 0 1 1 24 20M24 22l-1-7 5 3ZM3 25H27',
+  torque: 'M3 15H27M12 24A5 10 0 1 1 18 24M12 25l-1-6 5 3Z', axial: 'M3 20H27M5 10H22M25 10l-7-4v8Z', ecc: 'M3 22H20M20 22V8M20 8H8M5 8l7-4v8Z',
+  gear: 'M10 3H20V27H10ZM10 7H20M10 23H20M2 15H28', pulley: 'M9 8H21V22H9ZM12 22V29M18 22V29M2 15H28', key: 'M3 7H27V23H3ZM10 12H20A3 3 0 0 1 20 18H10A3 3 0 0 1 10 12Z', fit: 'M3 11H27V19H3ZM9 4H21V11H9ZM9 19H21V26H9Z',
+};
+const TOOLS = [['载荷', ['force', 'dist', 'couple', 'torque', 'axial', 'ecc']], ['传动零件（弯＋扭）', ['gear', 'pulley']], ['轴上结构（疲劳校核用）', ['key', 'fit']]];
+const NAMES = { ...Object.fromEntries(Object.entries(LOAD_DEFAULTS).map(([k, v]) => [k, v.label])), key: '键槽', fit: '过盈配合' };
+function add(type, x) {
+  const L = length(model), num = 1 + Math.max(0, ...all().filter(o => o.type === type).map(o => +(/ (\d+)$/.exec(o.name)?.[1] || 0))), name = `${NAMES[type]} ${num}`;
+  x = Math.max(0, Math.min(L, Math.round(x))); let o;
+  if (type === 'key' || type === 'fit') {
+    const i = segAt(model, x), b = bounds(model), len = Math.round(Math.min(50, (b[i + 1] - b[i]) * 0.8) * 10) / 10;
+    o = { id: newId(), type, name, x: +Math.max(b[i], Math.min(b[i + 1] - len, x - len / 2)).toFixed(1), len, ...(type === 'key' ? { ...keywaySize(model.shaft[i].d), kind: 'A' } : { kind: 'r6' }) }; model.feats.push(o);
+  } else { o = makeLoad(type, x, { name }); if ('len' in o) { o.len = Math.min(o.len, L); o.x = Math.min(x, L - o.len); } model.loads.push(o); }
+  sel = o.id; tab = 'par'; changed();
+}
+function palette() {
+  $('#pal').innerHTML = TOOLS.map(([t, ks]) => `<h2>${t}</h2>` + ks.map(k => `<button class="tool" data-t="${k}"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4"><path d="${ICON[k]}"/></svg>${NAMES[k]}</button>`).join('')).join('') + '<p class="hint">拖到轴上，或点击放在轴中部。选中后可改参数，按 Delete 删除。</p>';
+  $('#pal').addEventListener('pointerdown', e => {
+    const b = e.target.closest('.tool'); if (!b || e.button) return; const t = b.dataset.t, g = $('#ghost'), sx = e.clientX, sy = e.clientY; let moved = false; b.setPointerCapture(e.pointerId);
+    const at = ev => { const r = $('#canvas').getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom ? toX(ev.clientX - r.left) : null; };
+    const mv = ev => { if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return; moved = true; const x = at(ev); g.hidden = false; g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px'; g.textContent = NAMES[t] + (x === null ? '' : `　x = ${Math.round(x)} mm`); $('#canvas').classList.toggle('over', x !== null); };
+    const end = ev => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', end); b.removeEventListener('pointercancel', end); g.hidden = true; $('#canvas').classList.remove('over'); if (!moved || ev.type !== 'pointerup') return; const x = at(ev); b.dataset.drag = 1; setTimeout(() => delete b.dataset.drag, 50); if (x !== null) add(t, x); };
+    b.addEventListener('pointermove', mv); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  });
+  $('#pal').addEventListener('click', e => { const b = e.target.closest('.tool'); if (b && !b.dataset.drag) add(b.dataset.t, length(model) / 2); });
+}
+
+// —— 画布 ——
+function settingEvents() {
+  document.querySelectorAll('[data-style]').forEach(button => {
+    button.onclick = () => {
+      if (button.dataset.style === styleOf(model)) return;
+      applyStyle(model, button.dataset.style);
+      changed();
+    };
+  });
+  document.querySelectorAll('[data-direction]').forEach(group => {
+    const key = group.dataset.direction;
+    group.title = key === 'yPositive' ? '切换 y 分量的正负号，不移动载荷' : '只改变内力图的绘制方向，不改变内力数值';
+    group.insertAdjacentHTML('beforeend', `<span class="sw" role="group" aria-label="${group.textContent}"><button data-dir="up">↑ 向上</button><button data-dir="down">↓ 向下</button></span>`);
+    group.onclick = event => {
+      const dir = event.target.dataset.dir;
+      if (!dir || dir === model[key]) return;
+      model[key] = dir;
+      changed();
+      if ($('#dlg').open) preview();
+    };
+  });
+}
+function settings() {
+  const style = styleOf(model);
+  document.querySelectorAll('[data-style]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === style)));
+  $('#styleNote').textContent = ({
+    mechanics: '第三、第四强度理论 · 精确截面系数',
+    design: '当量弯矩法、疲劳安全系数 · 近似截面系数',
+  })[style] || '自定义 · 按参数面板中的选项校核';
+  document.querySelectorAll('[data-direction]').forEach(g => {
+    g.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === model[g.dataset.direction])));
+  });
+  $('#shear').checked = model.showShear;
+}
+const toX = px => Math.max(0, Math.min(length(model), (px - ML) / (view.W - ML - MR) * length(model)));
+function canvas() {
+  const W = Math.max(420, $('#canvas').clientWidth); view = { W };
+  document.querySelectorAll('[data-view]').forEach(q => q.setAttribute('aria-pressed', String(q.dataset.view === model.view)));
+  if (!(length(model) > 0) || !model.shaft.every(s => s.L > 0 && s.d > 0)) return;
+  const act = document.activeElement?.dataset?.item; $('#canvas').innerHTML = figScene(model, res, { W, mode: model.view, sel, live: true }).svg; if (act) $(`#canvas [data-item="${act}"]`)?.focus({ preventScroll: true });
+}
+function moveTo(id, x) {
+  const L = length(model), r = Math.round(x);
+  if (id.startsWith('sup')) { const s = id[3], o = model.support[s === 'a' ? 'b' : 'a']; model.support[s] = s === 'a' ? Math.max(0, Math.min(o - 1, r)) : Math.min(L, Math.max(o + 1, r)); return; }
+  const o = item(id); if (o) o.x = Math.max(0, Math.min(L - (o.len || 0), r));
+}
+const posOf = id => (id.startsWith('sup') ? model.support[id[3]] : item(id)?.x);
+const remove = id => { model.loads = model.loads.filter(o => o.id !== id); model.feats = model.feats.filter(o => o.id !== id); delete model.overrides[id]; sel = null; changed(); };
+function canvasEvents() {
+  const c = $('#canvas');
+  c.addEventListener('pointerdown', e => {
+    const g = e.target.closest('[data-item]'); if (!g) { sel = null; tab = 'par'; draw(); return; }
+    const id = g.dataset.item, r = c.getBoundingClientRect(), x0 = posOf(id), s = e.clientX; let moved = false; sel = id; tab = 'par'; draw(); e.preventDefault(); c.setPointerCapture(e.pointerId);
+    const mv = ev => { if (!moved && Math.abs(ev.clientX - s) < 3) return; moved = true; moveTo(id, x0 + (ev.clientX - s) / (view.W - ML - MR) * length(model)); draw(); const t = $('#ghost'); t.hidden = false; t.style.left = ev.clientX + 'px'; t.style.top = r.top + 8 + 'px'; t.textContent = `x = ${posOf(id)} mm`; };
+    const up = () => { c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); $('#ghost').hidden = true; if (moved) changed(); };
+    c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  });
+  c.addEventListener('focusin', e => { const id = e.target.dataset?.item; if (id && id !== sel) { sel = id; tab = 'par'; draw(); } });
+}
+
+// —— 参数面板 ——
+const directions = () => [
+  [ySign(model) < 0 ? '↓ 向下(+y)' : '↓ 向下', 270],
+  [ySign(model) > 0 ? '↑ 向上(+y)' : '↑ 向上', 90],
+  ['↙ 向前(+z)', 0], ['↗ 向后', 180],
+];
+const ANG = lab => ['ang', lab, '°', { chips: directions }], SGN = ['sgn', '扭矩转向', '', { opts: [[1, '正（右端看逆时针）'], [-1, '负（右端看顺时针）']], num: 1 }];
+const FIELDS = {
+  force: [['F', '力 F', 'N'], ANG('方位角')],
+  dist: [['len', '分布长度', 'mm'], ['q1', '起点集度', 'N/mm'], ['q2', '终点集度', 'N/mm'], ANG('方位角')],
+  couple: [['M', '力偶矩（顺时针＋）', 'N·m'], ['plane', '作用平面', '', { opts: [['V', '铅垂面 xy'], ['H', '水平面 xz']] }]],
+  torque: [['auto', '由平衡确定', '', { bool: 1 }], ['T', '扭矩（右端看逆时针＋）', 'N·m', { show: l => !l.auto }]],
+  axial: [['F', '力（向右＋）', 'N']],
+  ecc: [['mode', '力的方向', '', { opts: [['trans', '垂直偏心臂（弯＋扭）'], ['axial', '平行轴线（弯＋拉压）']] }], ['F', '力 F', 'N'], ['e', '偏心距 e', 'mm'], ANG('偏心臂方位角')],
+  gear: [['mode', '已知条件', '', { opts: [['T', '扭矩 T'], ['P', '功率 P 与转速 n'], ['Ft', '圆周力 Ft'], ['forces', '三个分力 Ft、Fr、Fa'], ['auto', '由扭矩平衡确定']] }],
+    ['kind', '齿轮类型', '', { opts: [['spur', '直齿轮'], ['helical', '斜齿轮']], show: l => l.mode !== 'forces' }], ['d', '分度圆直径 d', 'mm'],
+    ['T', '扭矩 T', 'N·m', { show: l => l.mode === 'T' }], ['P', '功率 P', 'kW', { show: l => l.mode === 'P' }], ['n', '转速 n', 'r/min', { show: l => l.mode === 'P' }],
+    ['Ft', '圆周力 Ft', 'N', { show: l => l.mode === 'Ft' || l.mode === 'forces' }], ['Fr', '径向力 Fr', 'N', { show: l => l.mode === 'forces' }], ['Fa', '轴向力（向右＋）', 'N', { show: l => l.mode === 'forces' }],
+    ['alpha', '压力角 αn', '°', { show: l => l.mode !== 'forces' }], ['beta', '螺旋角 β', '°', { show: l => l.kind === 'helical' && l.mode !== 'forces' }], ['hand', '轮齿旋向', '', { opts: [['L', '左旋'], ['R', '右旋']], show: l => l.kind === 'helical' && l.mode !== 'forces' }],
+    [...SGN.slice(0, 3), { ...SGN[3], show: l => l.mode !== 'auto' }], ANG('啮合点方位角'), ['G', '自重 G（可不填）', 'N', { opt: 1 }]],
+  pulley: [['mode', '已知条件', '', { opts: [['F', '紧、松边拉力'], ['T', '扭矩 T 与拉力比'], ['auto', '由扭矩平衡确定']] }], ['D', '直径 D', 'mm'], ['F1', '紧边拉力 F1', 'N', { show: l => l.mode === 'F' }], ['F2', '松边拉力 F2', 'N', { show: l => l.mode === 'F' }],
+    ['T', '扭矩 T', 'N·m', { show: l => l.mode === 'T' }], ['k', '拉力比 F1/F2', '', { show: l => l.mode !== 'F' }], [...SGN.slice(0, 3), { ...SGN[3], show: l => l.mode !== 'auto' }], ANG('带拉力方位角'), ['G', '自重 G（可不填）', 'N', { opt: 1 }]],
+  key: [['len', '长度', 'mm'], ['b', '键槽宽 b', 'mm'], ['t', '轴槽深 t', 'mm'], ['kind', '加工方式', '', { opts: [['A', 'A 型（端铣刀）'], ['B', 'B 型（盘铣刀）']] }]],
+  fit: [['len', '配合长度', 'mm'], ['kind', '配合', '', { opts: [['r6', 'H7/r6（含滚动轴承）'], ['k6', 'H7/k6'], ['h6', 'H7/h6']] }]],
+};
+const val = v => (v === null || v === undefined ? '' : esc(v));
+function field(path, [, label, unit, o = {}], v) {
+  if (o.bool) return `<label class="c"><input type="checkbox" data-p="${path}" data-re="1" ${v ? 'checked' : ''}>${label}</label>`;
+  if (o.opts) return `<label class="f w"><span>${label}</span><select data-p="${path}" data-re="1"${o.num ? ' data-num="1"' : ''}>${o.opts.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  return `<label class="f"><span>${label}</span><input type="number" step="any" data-p="${path}" ${o.opt ? 'data-opt="1"' : 'required'} value="${val(v)}"><span class="u">${unit}</span></label>` + (o.chips ? `<div class="chips">${o.chips().map(([t, a]) => `<button data-set="${path}" data-v="${a}">${t}</button>`).join('')}</div><p class="hint">方位角固定从前方（0°）量向上方（90°）。</p>` : '');
+}
+const simpleField = (path, label, unit, v, o) => field(path, [0, label, unit, o], v);
+function parPanel() {
+  const m = model, o = sel && item(sel);
+  if (o) { const w = m.loads.includes(o) ? 'loads' : 'feats', i = m[w].indexOf(o), q = `${w}.${i}.`; return `<h2>${esc(NAMES[o.type])}</h2><label class="f w"><span>名称</span><input data-p="${q}name" data-str="1" value="${val(o.name)}"></label>` + simpleField(q + 'x', 'len' in o ? '起点位置 x' : '位置 x', 'mm', o.x) + FIELDS[o.type].filter(f => !f[3]?.show || f[3].show(o)).map(f => field(q + f[0], f, o[f[0]])).join('') + `<p style="display:flex;gap:6px"><button data-act="dup">复制</button><button data-act="del">删除</button><button data-act="back">返回轴设置</button></p>${o.type === 'gear' && o.mode !== 'forces' ? `<p class="hint">扭矩转向指啮合力对轴的扭矩：从动轮与轴的转向相同，主动轮与轴的转向相反。${o.kind === 'helical' ? '轴向力方向由旋向和扭矩转向按左右手定则自动确定' + (res.ok ? `，现在${res.loads[m.loads.indexOf(o)].v.Fa < 0 ? '向左' : '向右'}` : '') + '。' : ''}</p>` : ''}${o.type === 'key' ? '<p class="hint">b、t 已按 GB/T 1095 由轴径给出，可修改。</p>' : ''}`; }
+  if (String(sel).startsWith('sup')) return `<h2>支承 ${sel[3].toUpperCase()}</h2>` + simpleField('support.' + sel[3], '位置 x', 'mm', m.support[sel[3]]) + '<p><button data-act="back">返回轴设置</button></p>';
+  const c = (k, t) => `<label class="c"><input type="checkbox" data-p="checks.${k}" data-re="1" ${m.checks[k] ? 'checked' : ''}>${t}</label>`;
+  return `<h2>轴的形状（从左到右，mm）</h2><table class="g"><tr><th>长度 L<th>直径 d<th>内径 d₀<th>右侧圆角 r<th></tr>${m.shaft.map((s, i) => `<tr>${['L', 'd', 'd0', 'r'].map(k => `<td>${k === 'r' && i === m.shaft.length - 1 ? '' : `<input type="number" step="any" min="0" required aria-label="第 ${i + 1} 段 ${k}" data-p="shaft.${i}.${k}" value="${val(s[k])}">`}</td>`).join('')}<td>${m.shaft.length > 1 ? `<button class="x" data-act="rmseg" data-i="${i}" aria-label="删除第 ${i + 1} 段">×</button>` : ''}</td></tr>`).join('')}</table><p style="margin:6px 0"><button data-act="addseg">添加轴段</button></p>
+<h2>支承</h2>${simpleField('support.type', '形式', '', m.support.type, { opts: [['simple', '两个轴承（简支／外伸）'], ['fixL', '左端固定（悬臂）'], ['fixR', '右端固定（悬臂）']] })}${m.support.type === 'simple' ? simpleField('support.a', '轴承 A 位置', 'mm', m.support.a) + simpleField('support.b', '轴承 B 位置', 'mm', m.support.b) + simpleField('support.thrust', '承受轴向力', '', m.support.thrust, { opts: [['a', '轴承 A'], ['b', '轴承 B']] }) : ''}
+<h2>材料与许用值</h2><label class="f w"><span>材料</span><select id="mat">${Object.entries(MATERIALS).map(([k, v]) => `<option value="${k}"${k === m.mat.key ? ' selected' : ''}>${v.name}</option>`).join('')}<option value=""${m.mat.key ? '' : ' selected'}>自定义</option></select></label>
+${m.mat.key ? '' : `<label class="f w"><span>名称</span><input data-p="mat.name" data-str="1" value="${val(m.mat.name)}"></label>` + simpleField('mat.kind', '类别', '', m.mat.kind, { opts: [['carbon', '碳钢'], ['alloy', '合金钢']] })}
+${[['sb', '抗拉强度 σb', 'MPa'], ['ss', '屈服极限 σs', 'MPa'], ['s1', '弯曲疲劳极限 σ₋₁', 'MPa'], ['t1', '扭转疲劳极限 τ₋₁', 'MPa'], ['p1', '许用弯曲应力 [σ₋₁]', 'MPa'], ['E', '弹性模量 E', 'GPa'], ['G', '切变模量 G', 'GPa']].map(([k, t, u]) => simpleField('mat.' + k, t, u, m.mat[k])).join('')}
+${simpleField('allow.mode', '许用应力 [σ]', '', m.allow.mode, { opts: [['ns', '[σ] = σs / ns'], ['direct', '直接给定']] })}${m.allow.mode === 'ns' ? simpleField('allow.ns', '安全因数 ns', '', m.allow.ns) : simpleField('allow.sigma', '[σ]', 'MPa', m.allow.sigma)}
+${simpleField('approxW', '抗弯截面系数', '', String(m.approxW), { opts: [['false', 'W = πd³/32（精确）'], ['true', 'W ≈ 0.1d³（机械设计常用）']] })}
+<h2>校核项目</h2>${c('th3', '第三强度理论')}${c('th4', '第四强度理论')}${c('eqM', '当量弯矩法（机械设计）')}${c('fatigue', '疲劳安全系数（机械设计）')}${c('stiff', '刚度（挠度、扭转角）')}
+${m.checks.eqM ? simpleField('alphaT', '折合系数 α', '', m.alphaT, { num: 1, opts: [[0.6, '0.6（扭矩脉动循环）'], [0.3, '0.3（扭矩不变）'], [1, '1（扭矩对称循环）']] }) : ''}
+${m.checks.fatigue ? '<h2>疲劳参数</h2>' + simpleField('torqueCycle', '扭转循环', '', m.torqueCycle, { opts: [['pulse', '脉动循环'], ['sym', '对称循环'], ['static', '静应力']] }) + simpleField('surface', '表面加工', '', m.surface, { opts: Object.entries(SURFACES).map(([k, v]) => [k, v[0]]) }) + simpleField('mat.psi', '折算系数 ψσ', '', m.mat.psi) + simpleField('Sreq', '许用安全系数 [S]', '', m.Sreq) + simpleField('kForm', '综合系数公式', '', m.kForm, { opts: [['pu', 'k/ε + 1/β − 1（机械设计）'], ['liu', 'k/(εβ)（材料力学）']] }) : ''}
+${m.checks.stiff ? '<h2>刚度参数</h2>' + simpleField('allow.y', '许用挠度 [y]', 'mm', m.allow.y) + simpleField('allow.phi', '许用扭转角 [φ′]', '°/m', m.allow.phi) : ''}`;
+}
+const math = s => splitInline(s).map(o => (o.tex !== undefined ? toMathML(o.tex) : esc(o.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))).join('');
+function sectionReadings() {
+  const d = res.critical;
+  if (!d) return [];
+  const values = [
+    ['M', '弯矩 M', d.M / 1e3, 'N·m'],
+    ['T', '扭矩 |T|', Math.abs(d.T) / 1e3, 'N·m'],
+    ['W', '抗弯截面系数 W', d.sec.W, 'mm³'],
+  ];
+  if (model.checks.th3 || model.checks.th4) {
+    values.push(['sig', '正应力 σ', d.sigma, 'MPa'], ['tau', '切应力 τ', d.tau, 'MPa']);
+  }
+  if (model.checks.eqM) values.push(['Mca', '当量弯矩 Mca', d.Mca / 1e3, 'N·m']);
+  return values;
+}
+function sectionTitle() {
+  const c = model.checks;
+  return (c.th3 ? '第三强度理论' : c.th4 ? '第四强度理论' : c.eqM ? '当量弯矩法' : '疲劳') + '危险截面';
+}
+function resPanel() {
+  if (!res.ok) return `<p class="no">${res.errors.map(esc).join('<br>')}</p>`;
+  if (!res.checks.length) return '<p class="hint">请在“参数”里至少勾选一个校核项目。</p>';
+  const d = res.critical, ov = (s, k) => `<td><input type="number" step="any" min="0" aria-label="${k}" data-p="overrides.${s.id}.${k}" data-opt="1" placeholder="${n(s.auto[k])}" value="${val(model.overrides[s.id]?.[k])}"></td>`;
+  return res.checks.map(k => { const u = k.ge ? k.limit / k.value : k.value / k.limit; return `<div class="chk"><div><span>${k.name}</span><span class="r ${k.pass ? 'ok' : 'no'}">${k.pass ? '合格' : '不合格'}</span></div><div><span class="v">${n(k.value)} ${k.unit}</span><span class="hint" style="margin:3px 0 0">${k.ge ? '要求 ≥' : '许用'} ${n(k.limit)} ${k.unit}</span></div><div class="bar ${k.pass ? 'ok' : 'no'}"><i style="width:${Math.min(100, u * 100)}%"></i></div></div>`; }).join('')
+    + (d ? `<h2>${sectionTitle()}</h2><table class="g"><tr><td>位置 x</td><td class="num">${n(d.x)} mm（${d.side === '-' ? '左' : '右'}侧）</td></tr><tr><td>直径</td><td class="num">φ${n(d.sec.d)}${d.sec.key ? '（键槽处）' : ''}</td></tr>${sectionReadings().map(([, label, v, unit]) => `<tr><td>${label}</td><td class="num">${n(v)} ${unit}</td></tr>`).join('')}</table>` : '')
+    + (res.sites ? `<h2>疲劳：各截面系数</h2><p class="hint">灰色为查表值；与你的教材不同时，直接填入即可覆盖。</p>${res.sites.map(s => `<div class="chk"><div><span>${esc(s.name)}<br><span class="hint">x = ${n(s.pt.x)} mm</span></span><span class="num" data-s="${s.id}">S = ${n(s.S)}</span></div><table class="g"><tr><th>kσ<th>kτ<th>εσ<th>ετ<th>β</tr><tr>${['ks', 'kt', 'es', 'et', 'beta'].map(k => ov(s, k)).join('')}</tr></table></div>`).join('')}` : '')
+    + res.warnings.map(w => `<p class="hint">注意：${esc(w)}</p>`).join('');
+}
+function handRows() {
+  const r = res, R = r.R, T = (k, t, v, u) => ({ k, t, v, u }), o = [];
+  for (const c of ['y', 'z']) for (const s of ['A', 'B']) {
+    const k = `F${s}${c}`;
+    if (R[k] !== undefined) o.push(T(k, `支反力 ${k}`, R[k] * (c === 'y' ? ySign(model) : 1), 'N'));
+  }
+  for (const row of sectionReadings()) o.push(T(...row));
+  for (const c of r.checks) o.push(T(c.id, c.name, c.value, c.unit)); return o;
+}
+function judge(q) { const h = hand[q.k]; if (h === undefined || h === null) return ''; const e = Math.abs(q.v) < 1e-6 ? (Math.abs(h) < 1e-6 ? 0 : 100) : (h - q.v) / Math.abs(q.v) * 100, ok = Math.abs(e) <= 2; return `<span class="${ok ? 'ok' : 'no'}">${ok ? '一致' : Math.abs(Math.abs(h) - Math.abs(q.v)) <= 0.02 * Math.abs(q.v) ? '符号相反' : `差 ${e > 0 ? '+' : '−'}${Math.abs(e).toFixed(1)}%`}</span>`; }
+function handPanel() {
+  if (!res.ok) return resPanel();
+  return `<p class="hint">手算误差在 2% 以内判为一致。支反力以${ySign(model) > 0 ? '向上' : '向下'}（+y）、向前（+z）为正。${res.critical ? `截面量取${sectionTitle()}（x = ${n(res.critical.x)} mm，${res.critical.side === '-' ? '左' : '右'}侧）。` : ''}</p><table class="g"><tr><th>物理量<th style="width:92px">手算值<th>结果</tr>${handRows().map(q => `<tr><td>${q.t}<br><span class="hint">${q.u}</span></td><td><input type="number" step="any" aria-label="${q.t}" data-h="${q.k}" value="${val(hand[q.k])}"></td><td data-j="${q.k}">${judge(q)}</td></tr>`).join('')}</table><p><button data-act="reveal">显示程序结果</button></p><div id="rv"></div>`;
+}
+function panelEvents() {
+  const P = $('#panel');
+  const setPath = (path, v) => { const ks = path.split('.'), k = ks.pop(); let o = model; for (const q of ks) o = o[q] ??= {}; if (v === undefined) delete o[k]; else o[k] = v; if (ks[0] === 'mat' && ['sb', 'ss', 's1', 't1', 'p1'].includes(k) && model.mat.key) { model.mat.key = ''; model.mat.name = model.mat.name + '（自定义）'; } };
+  P.addEventListener('input', e => {
+    const t = e.target; if (t.dataset.h) { hand[t.dataset.h] = t.value === '' ? undefined : +t.value; $(`[data-j="${t.dataset.h}"]`).innerHTML = judge(handRows().find(q => q.k === t.dataset.h)); return; }
+    if (t.id === 'mat') { model.mat = t.value ? material(t.value) : { ...model.mat, key: '', name: '自定义材料' }; return changed(); }
+    if (!t.dataset.p) return;
+    let v = t.type === 'checkbox' ? t.checked : t.dataset.str ? t.value : t.tagName === 'SELECT' ? (t.dataset.num ? +t.value : t.value) : t.value === '' ? (t.dataset.opt ? undefined : null) : +t.value;
+    if (t.dataset.p === 'approxW') v = v === 'true'; setPath(t.dataset.p, v); changed(!!t.dataset.re);
+    if (tab === 'res' && res.ok && res.sites) for (const s of res.sites) { const c = $(`[data-s="${s.id}"]`); if (c) c.textContent = 'S = ' + n(s.S); }
+  });
+  P.addEventListener('change', e => { if (tab === 'res' && e.target.dataset.p) panel(); });
+  P.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return; if (t.dataset.set) { setPath(t.dataset.set, +t.dataset.v); return changed(); }
+    const a = t.dataset.act, i = +t.dataset.i;
+    if (a === 'back') { sel = null; draw(); } if (a === 'del') remove(sel);
+    if (a === 'dup') { const o = { ...item(sel), id: newId() }; o.x = Math.min(length(model) - (o.len || 0), o.x + 20); o.name = o.name.replace(/ \d+$/, '') + ' ' + (all().filter(q => q.type === o.type).length + 1); (LOAD_DEFAULTS[o.type] ? model.loads : model.feats).push(o); sel = o.id; changed(); }
+    if (a === 'addseg') { const s = model.shaft[model.shaft.length - 1]; if (!s.r) s.r = 2; model.shaft.push({ L: 50, d: Math.max(5, (s.d || 50) - 5), d0: s.d0 || 0, r: 0 }); changed(); }
+    if (a === 'rmseg') { model.shaft.splice(i, 1); changed(); }
+    if (a === 'reveal') $('#rv').innerHTML = `<table class="g">${handRows().map(q => `<tr><td>${q.t}</td><td class="num">${n(q.v)} ${q.u}</td></tr>`).join('')}</table>`;
+  });
+}
+function panel() {
+  $('.tabs').innerHTML = [['par', '参数'], ['res', '结果'], ['hand', '手算对照']].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
+  $('#panel').innerHTML = tab === 'par' ? parPanel() : tab === 'res' ? resPanel() : handPanel();
+}
+function draw(p = true) {
+  res = solve(model); if (document.activeElement !== $('#title')) $('#title').value = model.title;
+  settings(); canvas();
+  const M = $('#msg'); M.hidden = res.ok; if (!res.ok) { M.textContent = res.errors.join('；'); if (res.imbalance !== undefined) { const b = document.createElement('button'); b.textContent = '添加平衡扭矩'; b.onclick = () => { add('torque', length(model)); item(sel).auto = true; changed(); }; M.append(b); } }
+  $('#diag').innerHTML = res.ok ? figDiagrams(model, res, diagramKeys(model), { W: view.W, ml: ML, mr: MR, plain: true }).svg : '<p class="hint" style="padding:12px">参数完整后在这里显示弯矩图、扭矩图和轴力图。</p>';
+  $('#report').disabled = !res.ok || !res.checks.length; $('#undo').disabled = !undo.length; $('#redo').disabled = !redo.length;
+  if (p) panel();
+}
+
+// —— 报告 ——
+let blocks = [], editor;
+const FIG = { shaft: '结构简图', scene: '受力图', loads: '计算简图', diagrams: '内力图' };
+const html = b => ({ title: () => `<h1>${esc(b.text)}</h1>`, h: () => `<h${b.lv + 1}>${math(b.text)}</h${b.lv + 1}>`, p: () => `<p>${math(b.text)}</p>`, eq: () => `<div class="eq"${b.ind ? ` style="text-align:left;padding-left:${b.ind}em"` : ''}>${toMathML(b.tex, true)}</div>`,
+  fig: () => `<figure data-fig="${b.id}" style="text-align:${b.align}"><div class="ft"><b>${FIG[b.id]}</b><label>大小 <input type="range" min="50" max="100" step="5" value="${b.scale * 100}" data-f="w" aria-label="图的大小"></label>${[['left', '靠左'], ['center', '居中'], ['right', '靠右']].map(([k, t]) => `<button data-f="align" data-v="${k}" aria-pressed="${b.align === k}">${t}</button>`).join('')}<button data-f="shift" data-v="-1">上移</button><button data-f="shift" data-v="1">下移</button><button data-f="reset">恢复默认</button></div><div class="fs" style="width:${b.scale * 100}%">${b.svg}</div><figcaption>${b.cap}</figcaption></figure>`,
+  table: () => `<div class="tw"><table><caption>${b.cap}</caption><tr>${b.head.map(c => `<th>${math(c)}</th>`).join('')}</tr>${b.rows.map(r => `<tr>${r.map(c => `<td>${math(c)}</td>`).join('')}</tr>`).join('')}</table></div>` })[b.t]();
+function preview() {
+  const R = $('#rep'), top = R.scrollTop, focus = R.contains(document.activeElement);
+  blocks = buildReport(model, res);
+  R.innerHTML = `<article class="page">${blocks.map(html).join('')}</article>`; R.scrollTop = top;
+  editor.refresh(focus);
+  document.querySelectorAll('[data-detail]').forEach(q => q.setAttribute('aria-pressed', String(!!model.detail === (q.dataset.detail === '1'))));
+  $('#rview').value = model.view; $('#rfs').value = String(model.figFs || 1); $('#rundo').disabled = !undo.length; $('#rredo').disabled = !redo.length;
+}
+const figSet = id => ((model.figs ??= {})[id] ??= {});
+function reportEvents() {
+  const R = $('#rep'), save = () => { changed(false); preview(); };
+  editor = figureEditor(R, () => model, figSet, (id, merge) => {
+    // 输入时只重绘当前图，并同步导出用的报告块。一次连续输入只产生一条撤销记录。
+    remember(merge);
+    $('#rundo').disabled = $('#undo').disabled = !undo.length;
+    $('#rredo').disabled = $('#redo').disabled = !redo.length;
+    const container = R.querySelector(`[data-fig="${id}"] .fs`), focus = container.contains(document.activeElement);
+    const fig = reportFigure(model, res, id);
+    Object.assign(blocks.find(b => b.id === id), fig);
+    container.innerHTML = fig.svg;
+    editor.refresh(focus, container);
+  });
+  R.addEventListener('click', e => {
+    const q = e.target.closest('button[data-f]'); if (!q) return; const id = q.closest('figure').dataset.fig, o = figSet(id), v = q.dataset.v;
+    if (q.dataset.f === 'align') o.align = v;
+    if (q.dataset.f === 'reset') delete model.figs[id];
+    if (q.dataset.f === 'shift') { const at = () => blocks.findIndex(k => k.id === id), a = at(); o.shift = (o.shift || 0) + +v; blocks = buildReport(model, res); if (at() === a) o.shift -= +v; }
+    save(); R.querySelector(`[data-fig="${id}"]`).scrollIntoView({ block: 'nearest' });
+  });
+  R.addEventListener('input', e => { if (e.target.dataset.f === 'w') e.target.closest('figure').querySelector('.fs').style.width = e.target.value + '%'; });
+  R.addEventListener('change', e => { if (e.target.dataset.f === 'w') { figSet(e.target.closest('figure').dataset.fig).w = e.target.value / 100; save(); } });
+  document.querySelectorAll('[data-detail]').forEach(q => { q.onclick = () => { model.detail = q.dataset.detail === '1'; save(); }; });
+  $('#rview').onchange = e => { model.view = e.target.value; save(); }; $('#rfs').onchange = e => { model.figFs = +e.target.value; save(); };
+  const history = (from, to) => {
+    if (!from.length) return;
+    editor.clear();
+    restore(from, to);
+    if (res.ok && res.checks.length) preview(); else $('#dlg').close();
+  };
+  $('#rundo').onclick = () => history(undo, redo);
+  $('#rredo').onclick = () => history(redo, undo);
+  addEventListener('keydown', e => {
+    if (!$('#dlg').open || /INPUT|SELECT/.test(e.target.tagName) || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    e.preventDefault();
+    k === 'y' || e.shiftKey ? history(redo, undo) : history(undo, redo);
+  });
+}
+async function png(f, k = 3) {
+  const url = URL.createObjectURL(new Blob([f.svg], { type: 'image/svg+xml' }));
+  try { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = f.w * k; c.height = Math.ceil(f.h * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer()); } finally { URL.revokeObjectURL(url); }
+}
+function download(data, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const fname = () => (model.title || '轴的强度校核').replace(/[\\/:*?"<>|]/g, '_');
+
+function start() {
+  palette(); settingEvents(); canvasEvents(); panelEvents(); reportEvents();
+  document.querySelectorAll('[data-view]').forEach(q => { q.onclick = () => { model.view = q.dataset.view; changed(false); }; });
+  $('#ex').innerHTML += Object.entries(EXAMPLES).map(([k, e]) => `<option value="${k}">${e.name}</option>`).join('');
+  $('#ex').onchange = e => { if (e.target.value) load(EXAMPLES[e.target.value].make()); e.target.value = ''; };
+  $('#title').oninput = e => { model.title = e.target.value; changed(false); };
+  $('#undo').onclick = () => restore(undo, redo); $('#redo').onclick = () => restore(redo, undo);
+  $('#new').onclick = () => load(applyStyle(base(), styleOf(model) || 'mechanics'));
+  $('#shear').onchange = e => { model.showShear = e.target.checked; changed(false); };
+  $('#save').onclick = () => download(JSON.stringify(model, null, 1), fname() + '.json', 'application/json');
+  $('#open').onclick = () => $('#file').click();
+  $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { load(JSON.parse(await f.text())); } catch (err) { alert('无法打开：' + err.message); } };
+  $('.tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { tab = t; panel(); } });
+  $('#report').onclick = () => { editor.clear(); $('#dlg').showModal(); preview(); $('#rep').scrollTop = 0; };
+  $('#close').onclick = () => $('#dlg').close();
+  $('#dl').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '正在生成…'; try { download(toDocx(blocks, await Promise.all(blocks.filter(q => q.t === 'fig').map(f => png(f)))), fname() + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); } catch (err) { alert('导出失败：' + err.message); } finally { b.disabled = false; b.textContent = '导出 Word'; } };
+  addEventListener('keydown', e => {
+    const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName), z = e.key.toLowerCase(); if ($('#dlg').open || typing) return;
+    if ((e.ctrlKey || e.metaKey) && (z === 'z' || z === 'y')) { e.preventDefault(); z === 'y' || e.shiftKey ? restore(redo, undo) : restore(undo, redo); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && item(sel)) { e.preventDefault(); remove(sel); }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sel && e.target.closest?.('#canvas')) { e.preventDefault(); moveTo(sel, posOf(sel) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); changed(); }
+    if (e.key === 'Escape' && sel) { sel = null; draw(); }
+  });
+  let w = 0; new ResizeObserver(() => { const q = $('#canvas').clientWidth; if (q !== w) { w = q; draw(false); } }).observe($('#canvas'));
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* 忽略损坏的存档 */ }
+  try { load(saved || EXAMPLES.bend.make()); } catch { load(EXAMPLES.bend.make()); }
+}
+start();
+
+return {  };
+})();</script>
+</body>
+</html>

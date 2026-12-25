@@ -1,0 +1,16 @@
+name: 校核工具检查
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run build
+      - name: 确认离线版与源码同步
+        run: git diff --exit-code -- 轴校核.html
