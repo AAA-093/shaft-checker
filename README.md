@@ -2,11 +2,13 @@
 
 在轴上放置齿轮、带轮和外载荷，查看支反力、弯矩和危险截面，再把手算结果逐项填进去对照。适用于材料力学练习和机械设计课程设计，支持导出带原生公式的 Word 报告。
 
-**[下载离线版](https://github.com/AAA-093/shaft-checker/releases/download/v1.0.0/shaft-check-v1.0.0.zip)** · [MIT 许可](LICENSE) · **[下载源码](https://github.com/AAA-093/shaft-checker/archive/refs/heads/main.zip)** · [手算对照](#手算对照) · [图上标注](#在报告预览中标注) · [计算约定](#计算依据与约定)
+**[下载离线版](https://github.com/AAA-093/shaft-checker/releases/download/v1.0.1/shaft-check-v1.0.1.zip)** · [MIT 许可](LICENSE) · **[下载源码](https://github.com/AAA-093/shaft-checker/archive/refs/heads/main.zip)** · [手算对照](#手算对照) · [图上标注](#在报告预览中标注) · [计算约定](#计算依据与约定)
 
 ![减速器输出轴工作台：左侧载荷工具、中间轴与内力图、右侧强度和疲劳结果](docs/workbench.png)
 
 开发者：AAA-093、Xiaoyuan131
+
+> **v1.0.1 修复提示：** v1.0.0 在部分载荷组合下可能高估疲劳安全系数。请升级至 v1.0.1，并重新校核以前的疲劳结果。静强度计算方法不变。
 
 ## 第一次使用
 
