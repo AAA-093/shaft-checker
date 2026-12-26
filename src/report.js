@@ -13,6 +13,17 @@ export function N(v, sig = 4) {
   if (a >= 1e7 || a < 1e-3) { const e = Math.floor(Math.log10(a)), q = +(v / 10 ** e).toPrecision(sig); return `${q}\\times 10^{${e}}`; }
   return String(a >= 1000 ? Math.round(v) : +v.toPrecision(sig));
 }
+
+// 仅当舍入会让不同的 S 和 [S] 显示成同一个数时，增加足以区分它们的有效位数。
+export function safetyNumber(value, other, format = N) {
+  const shown = format(value);
+  if (value === other || !Number.isFinite(other) || shown !== format(other)) return shown;
+  let digits = 4;
+  while (digits < 17 && value.toPrecision(digits) === other.toPrecision(digits)) digits++;
+  const precise = String(+value.toPrecision(digits));
+  return format === N ? precise.replace(/e\+?(-?\d+)$/, '\\times 10^{$1}') : precise;
+}
+
 const U = u => `\\,\\mathrm{${u}}`, abs = Math.abs;
 const sq = v => (v < -1e-9 ? `\\left(${N(v)}\\right)^{2}` : `${N(v)}^{2}`);
 const signed = (v, body) => (v < -1e-9 ? '-' : '+') + body;
@@ -236,10 +247,11 @@ function fatigueEqs(m, s, w) {
   p('综合影响系数：');
   for (const [g, k, e, K] of [['\\sigma', s.c.ks, s.c.es, s.Ks], ['\\tau', s.c.kt, s.c.et, s.Kt]])
     m.kForm === 'liu' ? calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}\\beta}`, '', [`\\frac{${N(k)}}{${N(e)}\\times ${N(s.c.beta)}}`], N(K)) : calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}}+\\frac{1}{\\beta}-1`, '', [`\\frac{${N(k)}}{${N(e)}}+\\frac{1}{${N(s.c.beta)}}-1`, detail ? `${N(k / e)}+${N(1 / s.c.beta)}-1` : ''], N(K));
-  const safety = (g, lim, K, a, ps, mm, S) => Number.isFinite(S) && calc(`S_{${g}}`, `\\frac{${g}_{-1}}{K_{${g}}${g}_{a}+\\psi_{${g}}${g}_{m}}`, `$${g}_{-1}=${G(lim)}${U('MPa')}$，$\\psi_{${g}}=${G(ps)}$`, [`\\frac{${G(lim)}}{${N(K)}\\times ${N(a)}+${G(ps)}\\times ${N(mm)}}`, detail ? `\\frac{${G(lim)}}{${N(K * a + ps * mm)}}` : ''], N(S));
+  const showS = v => safetyNumber(v, m.Sreq);
+  const safety = (g, lim, K, a, ps, mm, S) => Number.isFinite(S) && calc(`S_{${g}}`, `\\frac{${g}_{-1}}{K_{${g}}${g}_{a}+\\psi_{${g}}${g}_{m}}`, `$${g}_{-1}=${G(lim)}${U('MPa')}$，$\\psi_{${g}}=${G(ps)}$`, [`\\frac{${G(lim)}}{${N(K)}\\times ${N(a)}+${G(ps)}\\times ${N(mm)}}`, detail ? `\\frac{${G(lim)}}{${N(K * a + ps * mm)}}` : ''], showS(S));
   safety('\\sigma', mt.s1, s.Ks, s.sa, s.psiS, s.sm, s.Ss); safety('\\tau', mt.t1, s.Kt, s.ta, s.psiT, s.tm, s.St);
-  if (Number.isFinite(s.Ss) && Number.isFinite(s.St)) calc('S', '\\frac{S_{\\sigma}S_{\\tau}}{\\sqrt{S_{\\sigma}^{2}+S_{\\tau}^{2}}}', '', [`\\frac{${N(s.Ss)}\\times ${N(s.St)}}{\\sqrt{${N(s.Ss)}^{2}+${N(s.St)}^{2}}}`, detail ? `\\frac{${N(s.Ss * s.St)}}{${N(Math.hypot(s.Ss, s.St))}}` : ''], N(s.S));
-  else p(`该截面只有${Number.isFinite(s.Ss) ? '弯曲' : '扭转'}变应力，$S=S_{${Number.isFinite(s.Ss) ? '\\sigma' : '\\tau'}}=${N(s.S)}$。`);
+  if (Number.isFinite(s.Ss) && Number.isFinite(s.St)) calc('S', '\\frac{S_{\\sigma}S_{\\tau}}{\\sqrt{S_{\\sigma}^{2}+S_{\\tau}^{2}}}', '', [`\\frac{${N(s.Ss)}\\times ${N(s.St)}}{\\sqrt{${N(s.Ss)}^{2}+${N(s.St)}^{2}}}`, detail ? `\\frac{${N(s.Ss * s.St)}}{${N(Math.hypot(s.Ss, s.St))}}` : ''], showS(s.S));
+  else p(`该截面由${Number.isFinite(s.Ss) ? '正应力' : '切应力'}项控制，$S=S_{${Number.isFinite(s.Ss) ? '\\sigma' : '\\tau'}}=${showS(s.S)}$。`);
 }
 const verdict = (ok, tex) => ({ t: 'p', text: `${tex}，**${ok ? '满足强度条件' : '不满足强度条件'}**。` });
 
@@ -339,15 +351,18 @@ export function buildReport(m, r) {
   }
   function verd(res, id, a, lim) { const k = res.checks.find(q => q.id === id); b.push(verdict(k.pass, `$${a}=${N(k.value)}${U('MPa')}${k.pass ? '\\le' : '\\gt'}${lim}=${N(k.limit)}${U('MPa')}$`)); }
 
+  const showS = v => safetyNumber(v, m.Sreq), req = safetyNumber(m.Sreq, r.siteMin?.S);
   if (c.fatigue) {
     chapter('疲劳强度校核');
-    p(`弯曲应力按对称循环处理，轴力引起的正应力为平均应力；扭转切应力按${{ pulse: '脉动循环，$\\tau_{a}=\\tau_{m}=\\tau/2$', sym: '对称循环，$\\tau_{a}=\\tau$，$\\tau_{m}=0$', static: '静应力，$\\tau_{a}=0$，$\\tau_{m}=\\tau$' }[m.torqueCycle]}。表面加工方法为${surfaceName(m.surface)}，$\\psi_{\\sigma}=${N(mt.psi)}$，$\\psi_{\\tau}=${N(mt.psi / 2)}$，许用安全系数 $[S]=${N(m.Sreq)}$。`);
+    p(`弯曲应力按对称循环处理，轴力引起的正应力为平均应力；扭转切应力按${{ pulse: '脉动循环，$\\tau_{a}=\\tau_{m}=\\tau/2$', sym: '对称循环，$\\tau_{a}=\\tau$，$\\tau_{m}=0$', static: '静应力，$\\tau_{a}=0$，$\\tau_{m}=\\tau$' }[m.torqueCycle]}。表面加工方法为${surfaceName(m.surface)}，$\\psi_{\\sigma}=${N(mt.psi)}$，$\\psi_{\\tau}=${N(mt.psi / 2)}$，许用安全系数 $[S]=${req}$。`);
+    const side = q => q.side === '-' ? '左' : '右';
+    const location = q => `${nameAt(q.x)}${side(q)}侧`;
     table('各危险截面的疲劳安全系数', ['截面', '$x$/mm', '$k_{\\sigma}$', '$k_{\\tau}$', '$\\varepsilon_{\\sigma}$', '$\\varepsilon_{\\tau}$', '$\\beta$', '$S_{\\sigma}$', '$S_{\\tau}$', '$S$'],
-      r.sites.map(s => [s.name, ...[s.pt.x, s.c.ks, s.c.kt, s.c.es, s.c.et, s.c.beta, s.Ss, s.St, s.S].map(v => `$${N(v, 3)}$`)]));
+      r.sites.map(s => [s.name, `$${N(s.pt.x)}$${side(s.pt)}`, ...[s.c.ks, s.c.kt, s.c.es, s.c.et, s.c.beta].map(v => `$${N(v)}$`), ...[s.Ss, s.St, s.S].map(v => `$${showS(v)}$`)]));
     const s = r.siteMin, intro = q => `$M=${N(q.M / 1e3)}${U('N·m')}$，$T=${N(abs(q.T) / 1e3)}${U('N·m')}$${q.N ? `，$F_{N}=${N(q.N)}${U('N')}$` : ''}`;
-    if (detail) r.sites.forEach((k, i) => { p(`**（${i + 1}）${k.name}，${nameAt(k.pt.x)}${sideName(k.pt)}：**${intro(k.pt)}。`); fatigueEqs(m, k, w); });
-    p(`安全系数最小的截面为：${s.name}，${nameAt(s.pt.x)}${detail ? '，计算过程见上' : `。该截面 ${intro(s.pt)}`}。`); if (!detail) fatigueEqs(m, s, w);
-    const ok = s.S >= m.Sreq; b.push(verdict(ok, `$S=${N(s.S)}${ok ? '\\ge' : '\\lt'}[S]=${N(m.Sreq)}$`));
+    if (detail) r.sites.forEach((k, i) => { p(`**（${i + 1}）${k.name}，${location(k.pt)}：**${intro(k.pt)}。`); fatigueEqs(m, k, w); });
+    p(`安全系数最小的截面为${s.name}，${location(s.pt)}${detail ? '，计算过程见上' : `。该截面 ${intro(s.pt)}`}。`); if (!detail) fatigueEqs(m, s, w);
+    const ok = s.S >= m.Sreq; b.push(verdict(ok, `$S=${showS(s.S)}${ok ? '\\ge' : '\\lt'}[S]=${req}$`));
   }
   if (c.stiff) {
     chapter('刚度校核'); p('由挠曲线近似微分方程分段积分，由支承条件确定积分常数，再将两平面内的挠度合成（键槽对刚度的影响略去）：');
@@ -367,7 +382,7 @@ export function buildReport(m, r) {
     p(`$\\varphi^{′}_{\\max}${kp.pass ? '\\le' : '\\gt'}[\\varphi^{′}]=${N(kp.limit)}^{\\circ}\\mathrm{/m}$，**${kp.pass ? '满足' : '不满足'}刚度条件**。`);
   }
   chapter('结论');
-  table('校核结果汇总', ['校核项目', '计算值', '许用值', '结论'], r.checks.map(k => [k.name.replace('σr3', '$\\sigma_{r3}$').replace('σr4', '$\\sigma_{r4}$').replace('σca', '$\\sigma_{ca}$'), `$${N(k.value)}$ ${k.unit}`, `$${k.ge ? '\\ge' : '\\le'}${N(k.limit)}$ ${k.unit}`, k.pass ? '合格' : '不合格']), true);
+  table('校核结果汇总', ['校核项目', '计算值', '许用值', '结论'], r.checks.map(k => [k.name.replace('σr3', '$\\sigma_{r3}$').replace('σr4', '$\\sigma_{r4}$').replace('σca', '$\\sigma_{ca}$'), `$${k.id === 'fatigue' ? showS(k.value) : N(k.value)}$ ${k.unit}`, `$${k.ge ? '\\ge' : '\\le'}${k.id === 'fatigue' ? req : N(k.limit)}$ ${k.unit}`, k.pass ? '合格' : '不合格']), true);
   p(r.pass ? '综上，该轴满足全部所选校核条件，**安全**。' : `综上，该轴**不满足**：${r.checks.filter(k => !k.pass).map(k => k.name.split(' ')[0]).join('、')}。可增大轴径、改用强度更高的材料、调整支承或载荷位置，或减小应力集中。`);
   if (r.warnings.length) { p('**说明：**'); r.warnings.forEach(w => p(w + '。')); }
   return arrange(b, m.figs || {});

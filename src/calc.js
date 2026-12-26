@@ -173,6 +173,33 @@ export function stresses(m, s, sec) {
   return { M, Mca, sb, sn, sigma, tau, r3: Math.hypot(sigma, 2 * tau), r4: Math.hypot(sigma, Math.sqrt(3) * tau), ca: Mca / sec.W };
 }
 
+// 轴段、键槽和配合使用同一套单侧边界：起点取右侧，终点取左侧。
+const inFeature = (p, f) => p.side === '-'
+  ? p.x > f.x + 1e-9 && p.x <= f.x + f.len + 1e-9
+  : p.x >= f.x - 1e-9 && p.x < f.x + f.len - 1e-9;
+
+// 静应力最大处不一定最不利于疲劳。逐点使用实际截面和该处的覆盖参数，保留整条控制记录。
+function fatigueSite(m, id, name, points, ks, kt) {
+  const ov = Object.fromEntries(Object.entries(m.overrides?.[id] || {}).filter(([, v]) => v > 0));
+  const beta = surfaceFactor(m.surface, m.mat.sb);
+  const [amp, mean] = { pulse: [0.5, 0.5], sym: [1, 0], static: [0, 1] }[m.torqueCycle];
+  let best;
+  for (const pt of points) {
+    const [es, et] = sizeFactor(pt.sec.d, m.mat.kind);
+    const auto = { ks, kt, es, et, beta }, c = { ...auto, ...ov };
+    const s = { id, name, pt, ks, kt, auto, c };
+    s.Ks = m.kForm === 'liu' ? c.ks / (c.es * c.beta) : c.ks / c.es + 1 / c.beta - 1;
+    s.Kt = m.kForm === 'liu' ? c.kt / (c.et * c.beta) : c.kt / c.et + 1 / c.beta - 1;
+    s.sa = pt.sb; s.sm = pt.sn; s.ta = amp * pt.tau; s.tm = mean * pt.tau;
+    s.psiS = m.mat.psi; s.psiT = m.mat.psi / 2;
+    const ds = s.Ks * s.sa + s.psiS * s.sm, dt = s.Kt * s.ta + s.psiT * s.tm;
+    s.Ss = ds > 1e-9 ? m.mat.s1 / ds : Infinity; s.St = dt > 1e-9 ? m.mat.t1 / dt : Infinity;
+    s.S = s.Ss === Infinity ? s.St : s.St === Infinity ? s.Ss : s.Ss * s.St / Math.hypot(s.Ss, s.St);
+    if (Number.isFinite(s.S) && s.S > 0 && (!best || s.S < best.S)) best = s;
+  }
+  return best;
+}
+
 export function solve(m) {
   const errors = validate(m);
   if (errors.length) return { ok: false, errors };
@@ -226,7 +253,7 @@ export function solve(m) {
   const curve = pts.map(([x, side]) => { const s = internalAt(prims, x, side); return { x, side, ...s, ...moments(m, s) }; });
   const samples = curve.filter(p => !(p.x === 0 && p.side === '-') && !(p.x >= L - 1e-9 && p.side === '+'));
   const evalAt = p => {
-    const key = keys.find(k => (p.side === '-' ? p.x > k.x + 1e-9 && p.x <= k.x + k.len + 1e-9 : p.x >= k.x - 1e-9 && p.x < k.x + k.len - 1e-9));
+    const key = keys.find(k => inFeature(p, k));
     const seg = segAt(m, p.x, p.side), sec = section(m, seg, key);
     return { ...p, seg, sec, ...stresses(m, p, sec) };
   };
@@ -255,37 +282,35 @@ export function solve(m) {
 
   // 5. 疲劳
   if (m.checks.fatigue) {
-    const sites = [], inside = (a, b) => all.filter(p => p.x >= a - 1e-9 && p.x <= b + 1e-9 && !(Math.abs(p.x - a) < 1e-9 && p.side === '-') && !(Math.abs(p.x - b) < 1e-9 && p.side === '+'));
-    const { sb, kind } = m.mat;
+    const sites = [], plain = new Set(all), { sb } = m.mat;
+    // 同一 x 的左右侧是不同的候选点。各特征独立验算，未被覆盖的点合并为一个普通轴段结果。
+    const addSite = (id, name, points, ks, kt) => {
+      const best = fatigueSite(m, id, name, points, ks, kt);
+      if (best) sites.push(best);
+    };
     for (let i = 0; i + 1 < m.shaft.length; i++) {
       const [p, q] = [m.shaft[i], m.shaft[i + 1]]; if (p.d === q.d) continue;
       const small = p.d < q.d ? i : i + 1, D = Math.max(p.d, q.d), d = Math.min(p.d, q.d), r = p.r;
       if (!(r > 0)) { warnings.push(`x = ${bs[i + 1]} mm 轴肩未设圆角，按 r = 0.2 mm 估算`); }
       const k = kFillet(D, d, r || 0.2, sb);
       const pt = all.find(o => Math.abs(o.x - bs[i + 1]) < 1e-6 && o.side === (small === i ? '-' : '+')); // 小直径一侧
+      if (!pt) return { ok: false, errors: [`x = ${bs[i + 1]} mm 轴肩缺少小径侧疲劳截面，请检查轴段长度`] };
       if (!pt.r3) continue;
       if (k.outside) warnings.push(`x = ${+bs[i + 1].toFixed(2)} mm 轴肩：(D−d)/r = ${((D - d) / (r || 0.2)).toFixed(1)}、r/d = ${((r || 0.2) / d).toFixed(3)} 超出系数表范围，按边界值或插值取 Kσ、Kτ，建议手动核对`);
-      sites.push({ id: 'shoulder' + i, name: `轴肩（φ${p.d}/φ${q.d}，r = ${r || 0.2}）`, pt, ks: k.ks, kt: k.kt });
+      plain.delete(pt);
+      addSite('shoulder' + i, `轴肩（φ${p.d}/φ${q.d}，r = ${r || 0.2}）`, [pt], k.ks, k.kt);
     }
-    for (const f of keys) { const [ks, kt] = kKey(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（${f.kind} 型）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
-    for (const f of fits) { const [ks, kt] = kFit(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（H7/${f.kind}）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
-    if (!sites.some(s => Math.abs(s.pt.x - out.d3.x) < 1e-6 && s.pt.seg === out.d3.seg)) sites.push({ id: 'plain', name: '静强度危险截面（无应力集中）', pt: out.d3, ks: 1, kt: 1 });
-    for (const s of sites) {
-      const [es, et] = sizeFactor(s.pt.sec.d, kind), auto = { ks: s.ks, kt: s.kt, es, et, beta: surfaceFactor(m.surface, sb) };
-      const ov = Object.fromEntries(Object.entries(m.overrides?.[s.id] || {}).filter(([, v]) => v > 0));
-      const c = { ...auto, ...ov };
-      s.auto = auto; s.c = c;
-      s.Ks = m.kForm === 'liu' ? c.ks / (c.es * c.beta) : c.ks / c.es + 1 / c.beta - 1;
-      s.Kt = m.kForm === 'liu' ? c.kt / (c.et * c.beta) : c.kt / c.et + 1 / c.beta - 1;
-      s.sa = s.pt.sb; s.sm = s.pt.sn;
-      [s.ta, s.tm] = { pulse: [0.5, 0.5], sym: [1, 0], static: [0, 1] }[m.torqueCycle].map(f => f * s.pt.tau);
-      s.psiS = m.mat.psi; s.psiT = m.mat.psi / 2;
-      const ds = s.Ks * s.sa + s.psiS * s.sm, dt = s.Kt * s.ta + s.psiT * s.tm;
-      s.Ss = ds > 1e-9 ? m.mat.s1 / ds : Infinity; s.St = dt > 1e-9 ? m.mat.t1 / dt : Infinity;
-      s.S = s.Ss === Infinity ? s.St : s.St === Infinity ? s.Ss : s.Ss * s.St / Math.hypot(s.Ss, s.St);
+    for (const f of [...keys, ...fits]) {
+      const points = all.filter(p => inFeature(p, f));
+      if (!points.length) return { ok: false, errors: [`${f.name}：区间内没有可用的疲劳截面，请检查位置和长度`] };
+      for (const pt of points) plain.delete(pt);
+      if (f.type === 'key') addSite(f.id, `${f.name}（${f.kind} 型）`, points, ...kKey(f.kind, sb));
+      else addSite(f.id, `${f.name}（H7/${f.kind}）`, points, ...kFit(f.kind, sb));
     }
-    const act = sites.filter(s => Number.isFinite(s.S)).sort((a, b) => a.pt.x - b.pt.x);
-    out.sites = act; out.siteMin = act.reduce((a, b) => (b.S < a.S ? b : a));
+    addSite('plain', '普通轴段', plain, 1, 1);
+    if (!sites.length) return { ok: false, errors: ['各截面均无有限的疲劳安全系数，请检查载荷、循环方式和折算系数'] };
+    out.sites = sites.sort((a, b) => a.pt.x - b.pt.x);
+    out.siteMin = sites.reduce((a, b) => b.S < a.S ? b : a);
     out.critical ??= out.siteMin.pt;
     chk('fatigue', '疲劳安全系数 S', out.siteMin.S, m.Sreq, true, '');
   }

@@ -536,6 +536,33 @@ function stresses(m, s, sec) {
   return { M, Mca, sb, sn, sigma, tau, r3: Math.hypot(sigma, 2 * tau), r4: Math.hypot(sigma, Math.sqrt(3) * tau), ca: Mca / sec.W };
 }
 
+// 轴段、键槽和配合使用同一套单侧边界：起点取右侧，终点取左侧。
+const inFeature = (p, f) => p.side === '-'
+  ? p.x > f.x + 1e-9 && p.x <= f.x + f.len + 1e-9
+  : p.x >= f.x - 1e-9 && p.x < f.x + f.len - 1e-9;
+
+// 静应力最大处不一定最不利于疲劳。逐点使用实际截面和该处的覆盖参数，保留整条控制记录。
+function fatigueSite(m, id, name, points, ks, kt) {
+  const ov = Object.fromEntries(Object.entries(m.overrides?.[id] || {}).filter(([, v]) => v > 0));
+  const beta = surfaceFactor(m.surface, m.mat.sb);
+  const [amp, mean] = { pulse: [0.5, 0.5], sym: [1, 0], static: [0, 1] }[m.torqueCycle];
+  let best;
+  for (const pt of points) {
+    const [es, et] = sizeFactor(pt.sec.d, m.mat.kind);
+    const auto = { ks, kt, es, et, beta }, c = { ...auto, ...ov };
+    const s = { id, name, pt, ks, kt, auto, c };
+    s.Ks = m.kForm === 'liu' ? c.ks / (c.es * c.beta) : c.ks / c.es + 1 / c.beta - 1;
+    s.Kt = m.kForm === 'liu' ? c.kt / (c.et * c.beta) : c.kt / c.et + 1 / c.beta - 1;
+    s.sa = pt.sb; s.sm = pt.sn; s.ta = amp * pt.tau; s.tm = mean * pt.tau;
+    s.psiS = m.mat.psi; s.psiT = m.mat.psi / 2;
+    const ds = s.Ks * s.sa + s.psiS * s.sm, dt = s.Kt * s.ta + s.psiT * s.tm;
+    s.Ss = ds > 1e-9 ? m.mat.s1 / ds : Infinity; s.St = dt > 1e-9 ? m.mat.t1 / dt : Infinity;
+    s.S = s.Ss === Infinity ? s.St : s.St === Infinity ? s.Ss : s.Ss * s.St / Math.hypot(s.Ss, s.St);
+    if (Number.isFinite(s.S) && s.S > 0 && (!best || s.S < best.S)) best = s;
+  }
+  return best;
+}
+
 function solve(m) {
   const errors = validate(m);
   if (errors.length) return { ok: false, errors };
@@ -589,7 +616,7 @@ function solve(m) {
   const curve = pts.map(([x, side]) => { const s = internalAt(prims, x, side); return { x, side, ...s, ...moments(m, s) }; });
   const samples = curve.filter(p => !(p.x === 0 && p.side === '-') && !(p.x >= L - 1e-9 && p.side === '+'));
   const evalAt = p => {
-    const key = keys.find(k => (p.side === '-' ? p.x > k.x + 1e-9 && p.x <= k.x + k.len + 1e-9 : p.x >= k.x - 1e-9 && p.x < k.x + k.len - 1e-9));
+    const key = keys.find(k => inFeature(p, k));
     const seg = segAt(m, p.x, p.side), sec = section(m, seg, key);
     return { ...p, seg, sec, ...stresses(m, p, sec) };
   };
@@ -618,37 +645,35 @@ function solve(m) {
 
   // 5. 疲劳
   if (m.checks.fatigue) {
-    const sites = [], inside = (a, b) => all.filter(p => p.x >= a - 1e-9 && p.x <= b + 1e-9 && !(Math.abs(p.x - a) < 1e-9 && p.side === '-') && !(Math.abs(p.x - b) < 1e-9 && p.side === '+'));
-    const { sb, kind } = m.mat;
+    const sites = [], plain = new Set(all), { sb } = m.mat;
+    // 同一 x 的左右侧是不同的候选点。各特征独立验算，未被覆盖的点合并为一个普通轴段结果。
+    const addSite = (id, name, points, ks, kt) => {
+      const best = fatigueSite(m, id, name, points, ks, kt);
+      if (best) sites.push(best);
+    };
     for (let i = 0; i + 1 < m.shaft.length; i++) {
       const [p, q] = [m.shaft[i], m.shaft[i + 1]]; if (p.d === q.d) continue;
       const small = p.d < q.d ? i : i + 1, D = Math.max(p.d, q.d), d = Math.min(p.d, q.d), r = p.r;
       if (!(r > 0)) { warnings.push(`x = ${bs[i + 1]} mm 轴肩未设圆角，按 r = 0.2 mm 估算`); }
       const k = kFillet(D, d, r || 0.2, sb);
       const pt = all.find(o => Math.abs(o.x - bs[i + 1]) < 1e-6 && o.side === (small === i ? '-' : '+')); // 小直径一侧
+      if (!pt) return { ok: false, errors: [`x = ${bs[i + 1]} mm 轴肩缺少小径侧疲劳截面，请检查轴段长度`] };
       if (!pt.r3) continue;
       if (k.outside) warnings.push(`x = ${+bs[i + 1].toFixed(2)} mm 轴肩：(D−d)/r = ${((D - d) / (r || 0.2)).toFixed(1)}、r/d = ${((r || 0.2) / d).toFixed(3)} 超出系数表范围，按边界值或插值取 Kσ、Kτ，建议手动核对`);
-      sites.push({ id: 'shoulder' + i, name: `轴肩（φ${p.d}/φ${q.d}，r = ${r || 0.2}）`, pt, ks: k.ks, kt: k.kt });
+      plain.delete(pt);
+      addSite('shoulder' + i, `轴肩（φ${p.d}/φ${q.d}，r = ${r || 0.2}）`, [pt], k.ks, k.kt);
     }
-    for (const f of keys) { const [ks, kt] = kKey(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（${f.kind} 型）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
-    for (const f of fits) { const [ks, kt] = kFit(f.kind, sb); sites.push({ id: f.id, name: `${f.name}（H7/${f.kind}）`, pt: maxBy(inside(f.x, f.x + f.len), p => p.r3), ks, kt }); }
-    if (!sites.some(s => Math.abs(s.pt.x - out.d3.x) < 1e-6 && s.pt.seg === out.d3.seg)) sites.push({ id: 'plain', name: '静强度危险截面（无应力集中）', pt: out.d3, ks: 1, kt: 1 });
-    for (const s of sites) {
-      const [es, et] = sizeFactor(s.pt.sec.d, kind), auto = { ks: s.ks, kt: s.kt, es, et, beta: surfaceFactor(m.surface, sb) };
-      const ov = Object.fromEntries(Object.entries(m.overrides?.[s.id] || {}).filter(([, v]) => v > 0));
-      const c = { ...auto, ...ov };
-      s.auto = auto; s.c = c;
-      s.Ks = m.kForm === 'liu' ? c.ks / (c.es * c.beta) : c.ks / c.es + 1 / c.beta - 1;
-      s.Kt = m.kForm === 'liu' ? c.kt / (c.et * c.beta) : c.kt / c.et + 1 / c.beta - 1;
-      s.sa = s.pt.sb; s.sm = s.pt.sn;
-      [s.ta, s.tm] = { pulse: [0.5, 0.5], sym: [1, 0], static: [0, 1] }[m.torqueCycle].map(f => f * s.pt.tau);
-      s.psiS = m.mat.psi; s.psiT = m.mat.psi / 2;
-      const ds = s.Ks * s.sa + s.psiS * s.sm, dt = s.Kt * s.ta + s.psiT * s.tm;
-      s.Ss = ds > 1e-9 ? m.mat.s1 / ds : Infinity; s.St = dt > 1e-9 ? m.mat.t1 / dt : Infinity;
-      s.S = s.Ss === Infinity ? s.St : s.St === Infinity ? s.Ss : s.Ss * s.St / Math.hypot(s.Ss, s.St);
+    for (const f of [...keys, ...fits]) {
+      const points = all.filter(p => inFeature(p, f));
+      if (!points.length) return { ok: false, errors: [`${f.name}：区间内没有可用的疲劳截面，请检查位置和长度`] };
+      for (const pt of points) plain.delete(pt);
+      if (f.type === 'key') addSite(f.id, `${f.name}（${f.kind} 型）`, points, ...kKey(f.kind, sb));
+      else addSite(f.id, `${f.name}（H7/${f.kind}）`, points, ...kFit(f.kind, sb));
     }
-    const act = sites.filter(s => Number.isFinite(s.S)).sort((a, b) => a.pt.x - b.pt.x);
-    out.sites = act; out.siteMin = act.reduce((a, b) => (b.S < a.S ? b : a));
+    addSite('plain', '普通轴段', plain, 1, 1);
+    if (!sites.length) return { ok: false, errors: ['各截面均无有限的疲劳安全系数，请检查载荷、循环方式和折算系数'] };
+    out.sites = sites.sort((a, b) => a.pt.x - b.pt.x);
+    out.siteMin = sites.reduce((a, b) => b.S < a.S ? b : a);
     out.critical ??= out.siteMin.pt;
     chk('fatigue', '疲劳安全系数 S', out.siteMin.S, m.Sreq, true, '');
   }
@@ -1477,6 +1502,17 @@ function N(v, sig = 4) {
   if (a >= 1e7 || a < 1e-3) { const e = Math.floor(Math.log10(a)), q = +(v / 10 ** e).toPrecision(sig); return `${q}\\times 10^{${e}}`; }
   return String(a >= 1000 ? Math.round(v) : +v.toPrecision(sig));
 }
+
+// 仅当舍入会让不同的 S 和 [S] 显示成同一个数时，增加足以区分它们的有效位数。
+function safetyNumber(value, other, format = N) {
+  const shown = format(value);
+  if (value === other || !Number.isFinite(other) || shown !== format(other)) return shown;
+  let digits = 4;
+  while (digits < 17 && value.toPrecision(digits) === other.toPrecision(digits)) digits++;
+  const precise = String(+value.toPrecision(digits));
+  return format === N ? precise.replace(/e\+?(-?\d+)$/, '\\times 10^{$1}') : precise;
+}
+
 const U = u => `\\,\\mathrm{${u}}`, abs = Math.abs;
 const sq = v => (v < -1e-9 ? `\\left(${N(v)}\\right)^{2}` : `${N(v)}^{2}`);
 const signed = (v, body) => (v < -1e-9 ? '-' : '+') + body;
@@ -1700,10 +1736,11 @@ function fatigueEqs(m, s, w) {
   p('综合影响系数：');
   for (const [g, k, e, K] of [['\\sigma', s.c.ks, s.c.es, s.Ks], ['\\tau', s.c.kt, s.c.et, s.Kt]])
     m.kForm === 'liu' ? calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}\\beta}`, '', [`\\frac{${N(k)}}{${N(e)}\\times ${N(s.c.beta)}}`], N(K)) : calc(`K_{${g}}`, `\\frac{k_{${g}}}{\\varepsilon_{${g}}}+\\frac{1}{\\beta}-1`, '', [`\\frac{${N(k)}}{${N(e)}}+\\frac{1}{${N(s.c.beta)}}-1`, detail ? `${N(k / e)}+${N(1 / s.c.beta)}-1` : ''], N(K));
-  const safety = (g, lim, K, a, ps, mm, S) => Number.isFinite(S) && calc(`S_{${g}}`, `\\frac{${g}_{-1}}{K_{${g}}${g}_{a}+\\psi_{${g}}${g}_{m}}`, `$${g}_{-1}=${G(lim)}${U('MPa')}$，$\\psi_{${g}}=${G(ps)}$`, [`\\frac{${G(lim)}}{${N(K)}\\times ${N(a)}+${G(ps)}\\times ${N(mm)}}`, detail ? `\\frac{${G(lim)}}{${N(K * a + ps * mm)}}` : ''], N(S));
+  const showS = v => safetyNumber(v, m.Sreq);
+  const safety = (g, lim, K, a, ps, mm, S) => Number.isFinite(S) && calc(`S_{${g}}`, `\\frac{${g}_{-1}}{K_{${g}}${g}_{a}+\\psi_{${g}}${g}_{m}}`, `$${g}_{-1}=${G(lim)}${U('MPa')}$，$\\psi_{${g}}=${G(ps)}$`, [`\\frac{${G(lim)}}{${N(K)}\\times ${N(a)}+${G(ps)}\\times ${N(mm)}}`, detail ? `\\frac{${G(lim)}}{${N(K * a + ps * mm)}}` : ''], showS(S));
   safety('\\sigma', mt.s1, s.Ks, s.sa, s.psiS, s.sm, s.Ss); safety('\\tau', mt.t1, s.Kt, s.ta, s.psiT, s.tm, s.St);
-  if (Number.isFinite(s.Ss) && Number.isFinite(s.St)) calc('S', '\\frac{S_{\\sigma}S_{\\tau}}{\\sqrt{S_{\\sigma}^{2}+S_{\\tau}^{2}}}', '', [`\\frac{${N(s.Ss)}\\times ${N(s.St)}}{\\sqrt{${N(s.Ss)}^{2}+${N(s.St)}^{2}}}`, detail ? `\\frac{${N(s.Ss * s.St)}}{${N(Math.hypot(s.Ss, s.St))}}` : ''], N(s.S));
-  else p(`该截面只有${Number.isFinite(s.Ss) ? '弯曲' : '扭转'}变应力，$S=S_{${Number.isFinite(s.Ss) ? '\\sigma' : '\\tau'}}=${N(s.S)}$。`);
+  if (Number.isFinite(s.Ss) && Number.isFinite(s.St)) calc('S', '\\frac{S_{\\sigma}S_{\\tau}}{\\sqrt{S_{\\sigma}^{2}+S_{\\tau}^{2}}}', '', [`\\frac{${N(s.Ss)}\\times ${N(s.St)}}{\\sqrt{${N(s.Ss)}^{2}+${N(s.St)}^{2}}}`, detail ? `\\frac{${N(s.Ss * s.St)}}{${N(Math.hypot(s.Ss, s.St))}}` : ''], showS(s.S));
+  else p(`该截面由${Number.isFinite(s.Ss) ? '正应力' : '切应力'}项控制，$S=S_{${Number.isFinite(s.Ss) ? '\\sigma' : '\\tau'}}=${showS(s.S)}$。`);
 }
 const verdict = (ok, tex) => ({ t: 'p', text: `${tex}，**${ok ? '满足强度条件' : '不满足强度条件'}**。` });
 
@@ -1803,15 +1840,18 @@ function buildReport(m, r) {
   }
   function verd(res, id, a, lim) { const k = res.checks.find(q => q.id === id); b.push(verdict(k.pass, `$${a}=${N(k.value)}${U('MPa')}${k.pass ? '\\le' : '\\gt'}${lim}=${N(k.limit)}${U('MPa')}$`)); }
 
+  const showS = v => safetyNumber(v, m.Sreq), req = safetyNumber(m.Sreq, r.siteMin?.S);
   if (c.fatigue) {
     chapter('疲劳强度校核');
-    p(`弯曲应力按对称循环处理，轴力引起的正应力为平均应力；扭转切应力按${{ pulse: '脉动循环，$\\tau_{a}=\\tau_{m}=\\tau/2$', sym: '对称循环，$\\tau_{a}=\\tau$，$\\tau_{m}=0$', static: '静应力，$\\tau_{a}=0$，$\\tau_{m}=\\tau$' }[m.torqueCycle]}。表面加工方法为${surfaceName(m.surface)}，$\\psi_{\\sigma}=${N(mt.psi)}$，$\\psi_{\\tau}=${N(mt.psi / 2)}$，许用安全系数 $[S]=${N(m.Sreq)}$。`);
+    p(`弯曲应力按对称循环处理，轴力引起的正应力为平均应力；扭转切应力按${{ pulse: '脉动循环，$\\tau_{a}=\\tau_{m}=\\tau/2$', sym: '对称循环，$\\tau_{a}=\\tau$，$\\tau_{m}=0$', static: '静应力，$\\tau_{a}=0$，$\\tau_{m}=\\tau$' }[m.torqueCycle]}。表面加工方法为${surfaceName(m.surface)}，$\\psi_{\\sigma}=${N(mt.psi)}$，$\\psi_{\\tau}=${N(mt.psi / 2)}$，许用安全系数 $[S]=${req}$。`);
+    const side = q => q.side === '-' ? '左' : '右';
+    const location = q => `${nameAt(q.x)}${side(q)}侧`;
     table('各危险截面的疲劳安全系数', ['截面', '$x$/mm', '$k_{\\sigma}$', '$k_{\\tau}$', '$\\varepsilon_{\\sigma}$', '$\\varepsilon_{\\tau}$', '$\\beta$', '$S_{\\sigma}$', '$S_{\\tau}$', '$S$'],
-      r.sites.map(s => [s.name, ...[s.pt.x, s.c.ks, s.c.kt, s.c.es, s.c.et, s.c.beta, s.Ss, s.St, s.S].map(v => `$${N(v, 3)}$`)]));
+      r.sites.map(s => [s.name, `$${N(s.pt.x)}$${side(s.pt)}`, ...[s.c.ks, s.c.kt, s.c.es, s.c.et, s.c.beta].map(v => `$${N(v)}$`), ...[s.Ss, s.St, s.S].map(v => `$${showS(v)}$`)]));
     const s = r.siteMin, intro = q => `$M=${N(q.M / 1e3)}${U('N·m')}$，$T=${N(abs(q.T) / 1e3)}${U('N·m')}$${q.N ? `，$F_{N}=${N(q.N)}${U('N')}$` : ''}`;
-    if (detail) r.sites.forEach((k, i) => { p(`**（${i + 1}）${k.name}，${nameAt(k.pt.x)}${sideName(k.pt)}：**${intro(k.pt)}。`); fatigueEqs(m, k, w); });
-    p(`安全系数最小的截面为：${s.name}，${nameAt(s.pt.x)}${detail ? '，计算过程见上' : `。该截面 ${intro(s.pt)}`}。`); if (!detail) fatigueEqs(m, s, w);
-    const ok = s.S >= m.Sreq; b.push(verdict(ok, `$S=${N(s.S)}${ok ? '\\ge' : '\\lt'}[S]=${N(m.Sreq)}$`));
+    if (detail) r.sites.forEach((k, i) => { p(`**（${i + 1}）${k.name}，${location(k.pt)}：**${intro(k.pt)}。`); fatigueEqs(m, k, w); });
+    p(`安全系数最小的截面为${s.name}，${location(s.pt)}${detail ? '，计算过程见上' : `。该截面 ${intro(s.pt)}`}。`); if (!detail) fatigueEqs(m, s, w);
+    const ok = s.S >= m.Sreq; b.push(verdict(ok, `$S=${showS(s.S)}${ok ? '\\ge' : '\\lt'}[S]=${req}$`));
   }
   if (c.stiff) {
     chapter('刚度校核'); p('由挠曲线近似微分方程分段积分，由支承条件确定积分常数，再将两平面内的挠度合成（键槽对刚度的影响略去）：');
@@ -1831,7 +1871,7 @@ function buildReport(m, r) {
     p(`$\\varphi^{′}_{\\max}${kp.pass ? '\\le' : '\\gt'}[\\varphi^{′}]=${N(kp.limit)}^{\\circ}\\mathrm{/m}$，**${kp.pass ? '满足' : '不满足'}刚度条件**。`);
   }
   chapter('结论');
-  table('校核结果汇总', ['校核项目', '计算值', '许用值', '结论'], r.checks.map(k => [k.name.replace('σr3', '$\\sigma_{r3}$').replace('σr4', '$\\sigma_{r4}$').replace('σca', '$\\sigma_{ca}$'), `$${N(k.value)}$ ${k.unit}`, `$${k.ge ? '\\ge' : '\\le'}${N(k.limit)}$ ${k.unit}`, k.pass ? '合格' : '不合格']), true);
+  table('校核结果汇总', ['校核项目', '计算值', '许用值', '结论'], r.checks.map(k => [k.name.replace('σr3', '$\\sigma_{r3}$').replace('σr4', '$\\sigma_{r4}$').replace('σca', '$\\sigma_{ca}$'), `$${k.id === 'fatigue' ? showS(k.value) : N(k.value)}$ ${k.unit}`, `$${k.ge ? '\\ge' : '\\le'}${k.id === 'fatigue' ? req : N(k.limit)}$ ${k.unit}`, k.pass ? '合格' : '不合格']), true);
   p(r.pass ? '综上，该轴满足全部所选校核条件，**安全**。' : `综上，该轴**不满足**：${r.checks.filter(k => !k.pass).map(k => k.name.split(' ')[0]).join('、')}。可增大轴径、改用强度更高的材料、调整支承或载荷位置，或减小应力集中。`);
   if (r.warnings.length) { p('**说明：**'); r.warnings.forEach(w => p(w + '。')); }
   return arrange(b, m.figs || {});
@@ -1845,7 +1885,7 @@ function arrange(b, figs) {
   return b;
 }
 
-return { N, reportFigure, buildReport };
+return { N, safetyNumber, reportFigure, buildReport };
 })();
 $m.docx = (() => {
 const { esc, splitInline, toOMML } = $m.tex;
@@ -1935,7 +1975,7 @@ const { ML, MR, diagramKeys, figDiagrams, figScene, n } = $m.figs;
 const { EXAMPLES, LOAD_DEFAULTS, applyStyle, base, makeLoad, material, newId, readFigures, styleOf, ySign } = $m.model;
 const { MATERIALS, SURFACES, keywaySize } = $m.tables;
 const { figureEditor } = $m.editor;
-const { buildReport, reportFigure } = $m.report;
+const { buildReport, reportFigure, safetyNumber } = $m.report;
 const { toDocx } = $m.docx;
 const { esc, splitInline, toMathML } = $m.tex;
 
@@ -2128,13 +2168,19 @@ function sectionTitle() {
   const c = model.checks;
   return (c.th3 ? '第三强度理论' : c.th4 ? '第四强度理论' : c.eqM ? '当量弯矩法' : '疲劳') + '危险截面';
 }
+const showS = v => safetyNumber(v, model.Sreq, n);
+const sectionPosition = p => `${n(p.x)} mm（${p.side === '-' ? '左' : '右'}侧）`;
+function resultSummary() {
+  const d = res.critical;
+  return res.checks.map(k => { const u = k.ge ? k.limit / k.value : k.value / k.limit; return `<div class="chk"><div><span>${k.name}</span><span class="r ${k.pass ? 'ok' : 'no'}">${k.pass ? '合格' : '不合格'}</span></div><div><span class="v">${k.id === 'fatigue' ? showS(k.value) : n(k.value)} ${k.unit}</span><span class="hint" style="margin:3px 0 0">${k.ge ? '要求 ≥' : '许用'} ${k.id === 'fatigue' ? safetyNumber(k.limit, k.value, n) : n(k.limit)} ${k.unit}</span></div><div class="bar ${k.pass ? 'ok' : 'no'}"><i style="width:${Math.min(100, u * 100)}%"></i></div></div>`; }).join('')
+    + (d ? `<h2>${sectionTitle()}</h2><table class="g"><tr><td>位置 x</td><td class="num">${sectionPosition(d)}</td></tr><tr><td>直径</td><td class="num">φ${n(d.sec.d)}${d.sec.key ? '（键槽处）' : ''}</td></tr>${sectionReadings().map(([, label, v, unit]) => `<tr><td>${label}</td><td class="num">${n(v)} ${unit}</td></tr>`).join('')}</table>` : '');
+}
 function resPanel() {
   if (!res.ok) return `<p class="no">${res.errors.map(esc).join('<br>')}</p>`;
   if (!res.checks.length) return '<p class="hint">请在“参数”里至少勾选一个校核项目。</p>';
-  const d = res.critical, ov = (s, k) => `<td><input type="number" step="any" min="0" aria-label="${k}" data-p="overrides.${s.id}.${k}" data-opt="1" placeholder="${n(s.auto[k])}" value="${val(model.overrides[s.id]?.[k])}"></td>`;
-  return res.checks.map(k => { const u = k.ge ? k.limit / k.value : k.value / k.limit; return `<div class="chk"><div><span>${k.name}</span><span class="r ${k.pass ? 'ok' : 'no'}">${k.pass ? '合格' : '不合格'}</span></div><div><span class="v">${n(k.value)} ${k.unit}</span><span class="hint" style="margin:3px 0 0">${k.ge ? '要求 ≥' : '许用'} ${n(k.limit)} ${k.unit}</span></div><div class="bar ${k.pass ? 'ok' : 'no'}"><i style="width:${Math.min(100, u * 100)}%"></i></div></div>`; }).join('')
-    + (d ? `<h2>${sectionTitle()}</h2><table class="g"><tr><td>位置 x</td><td class="num">${n(d.x)} mm（${d.side === '-' ? '左' : '右'}侧）</td></tr><tr><td>直径</td><td class="num">φ${n(d.sec.d)}${d.sec.key ? '（键槽处）' : ''}</td></tr>${sectionReadings().map(([, label, v, unit]) => `<tr><td>${label}</td><td class="num">${n(v)} ${unit}</td></tr>`).join('')}</table>` : '')
-    + (res.sites ? `<h2>疲劳：各截面系数</h2><p class="hint">灰色为查表值；与你的教材不同时，直接填入即可覆盖。</p>${res.sites.map(s => `<div class="chk"><div><span>${esc(s.name)}<br><span class="hint">x = ${n(s.pt.x)} mm</span></span><span class="num" data-s="${s.id}">S = ${n(s.S)}</span></div><table class="g"><tr><th>kσ<th>kτ<th>εσ<th>ετ<th>β</tr><tr>${['ks', 'kt', 'es', 'et', 'beta'].map(k => ov(s, k)).join('')}</tr></table></div>`).join('')}` : '')
+  const ov = (s, k) => `<td><input type="number" step="any" min="0" aria-label="${k}" data-p="overrides.${s.id}.${k}" data-opt="1" placeholder="${n(s.auto[k])}" value="${val(model.overrides[s.id]?.[k])}"></td>`;
+  return `<div id="resultSummary">${resultSummary()}</div>`
+    + (res.sites ? `<h2>疲劳：各截面系数</h2><p class="hint">灰色为查表值；与你的教材不同时，直接填入即可覆盖。</p>${res.sites.map(s => `<div class="chk"><div><span>${esc(s.name)}<br><span class="hint">x = ${sectionPosition(s.pt)}</span></span><span class="num" data-s="${s.id}">S = ${showS(s.S)}</span></div><table class="g"><tr><th>kσ<th>kτ<th>εσ<th>ετ<th>β</tr><tr>${['ks', 'kt', 'es', 'et', 'beta'].map(k => ov(s, k)).join('')}</tr></table></div>`).join('')}` : '')
     + res.warnings.map(w => `<p class="hint">注意：${esc(w)}</p>`).join('');
 }
 function handRows() {
@@ -2160,7 +2206,17 @@ function panelEvents() {
     if (!t.dataset.p) return;
     let v = t.type === 'checkbox' ? t.checked : t.dataset.str ? t.value : t.tagName === 'SELECT' ? (t.dataset.num ? +t.value : t.value) : t.value === '' ? (t.dataset.opt ? undefined : null) : +t.value;
     if (t.dataset.p === 'approxW') v = v === 'true'; setPath(t.dataset.p, v); changed(!!t.dataset.re);
-    if (tab === 'res' && res.ok && res.sites) for (const s of res.sites) { const c = $(`[data-s="${s.id}"]`); if (c) c.textContent = 'S = ' + n(s.S); }
+    if (tab === 'res' && res.ok && res.sites) {
+      // 覆盖系数可能改变控制截面。保留正在编辑的输入框，实时同步结论、位置和查表值。
+      $('#resultSummary').innerHTML = resultSummary();
+      for (const s of res.sites) {
+        const c = $(`[data-s="${s.id}"]`);
+        if (!c) continue;
+        c.textContent = 'S = ' + showS(s.S);
+        c.closest('.chk').querySelector('.hint').textContent = 'x = ' + sectionPosition(s.pt);
+        for (const k of ['es', 'et']) $(`[data-p="overrides.${s.id}.${k}"]`).placeholder = n(s.auto[k]);
+      }
+    }
   });
   P.addEventListener('change', e => { if (tab === 'res' && e.target.dataset.p) panel(); });
   P.addEventListener('click', e => {
@@ -2170,7 +2226,7 @@ function panelEvents() {
     if (a === 'dup') { const o = { ...item(sel), id: newId() }; o.x = Math.min(length(model) - (o.len || 0), o.x + 20); o.name = o.name.replace(/ \d+$/, '') + ' ' + (all().filter(q => q.type === o.type).length + 1); (LOAD_DEFAULTS[o.type] ? model.loads : model.feats).push(o); sel = o.id; changed(); }
     if (a === 'addseg') { const s = model.shaft[model.shaft.length - 1]; if (!s.r) s.r = 2; model.shaft.push({ L: 50, d: Math.max(5, (s.d || 50) - 5), d0: s.d0 || 0, r: 0 }); changed(); }
     if (a === 'rmseg') { model.shaft.splice(i, 1); changed(); }
-    if (a === 'reveal') $('#rv').innerHTML = `<table class="g">${handRows().map(q => `<tr><td>${q.t}</td><td class="num">${n(q.v)} ${q.u}</td></tr>`).join('')}</table>`;
+    if (a === 'reveal') $('#rv').innerHTML = `<table class="g">${handRows().map(q => `<tr><td>${q.t}</td><td class="num">${q.k === 'fatigue' ? showS(q.v) : n(q.v)} ${q.u}</td></tr>`).join('')}</table>`;
   });
 }
 function panel() {

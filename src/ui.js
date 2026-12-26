@@ -3,7 +3,7 @@ import { ML, MR, diagramKeys, figDiagrams, figScene, n } from './figs.js';
 import { EXAMPLES, LOAD_DEFAULTS, applyStyle, base, makeLoad, material, newId, readFigures, styleOf, ySign } from './model.js';
 import { MATERIALS, SURFACES, keywaySize } from './tables.js';
 import { figureEditor } from './editor.js';
-import { buildReport, reportFigure } from './report.js';
+import { buildReport, reportFigure, safetyNumber } from './report.js';
 import { toDocx } from './docx.js';
 import { esc, splitInline, toMathML } from './tex.js';
 
@@ -188,13 +188,19 @@ function sectionTitle() {
   const c = model.checks;
   return (c.th3 ? '第三强度理论' : c.th4 ? '第四强度理论' : c.eqM ? '当量弯矩法' : '疲劳') + '危险截面';
 }
+const showS = v => safetyNumber(v, model.Sreq, n);
+const sectionPosition = p => `${n(p.x)} mm（${p.side === '-' ? '左' : '右'}侧）`;
+function resultSummary() {
+  const d = res.critical;
+  return res.checks.map(k => { const u = k.ge ? k.limit / k.value : k.value / k.limit; return `<div class="chk"><div><span>${k.name}</span><span class="r ${k.pass ? 'ok' : 'no'}">${k.pass ? '合格' : '不合格'}</span></div><div><span class="v">${k.id === 'fatigue' ? showS(k.value) : n(k.value)} ${k.unit}</span><span class="hint" style="margin:3px 0 0">${k.ge ? '要求 ≥' : '许用'} ${k.id === 'fatigue' ? safetyNumber(k.limit, k.value, n) : n(k.limit)} ${k.unit}</span></div><div class="bar ${k.pass ? 'ok' : 'no'}"><i style="width:${Math.min(100, u * 100)}%"></i></div></div>`; }).join('')
+    + (d ? `<h2>${sectionTitle()}</h2><table class="g"><tr><td>位置 x</td><td class="num">${sectionPosition(d)}</td></tr><tr><td>直径</td><td class="num">φ${n(d.sec.d)}${d.sec.key ? '（键槽处）' : ''}</td></tr>${sectionReadings().map(([, label, v, unit]) => `<tr><td>${label}</td><td class="num">${n(v)} ${unit}</td></tr>`).join('')}</table>` : '');
+}
 function resPanel() {
   if (!res.ok) return `<p class="no">${res.errors.map(esc).join('<br>')}</p>`;
   if (!res.checks.length) return '<p class="hint">请在“参数”里至少勾选一个校核项目。</p>';
-  const d = res.critical, ov = (s, k) => `<td><input type="number" step="any" min="0" aria-label="${k}" data-p="overrides.${s.id}.${k}" data-opt="1" placeholder="${n(s.auto[k])}" value="${val(model.overrides[s.id]?.[k])}"></td>`;
-  return res.checks.map(k => { const u = k.ge ? k.limit / k.value : k.value / k.limit; return `<div class="chk"><div><span>${k.name}</span><span class="r ${k.pass ? 'ok' : 'no'}">${k.pass ? '合格' : '不合格'}</span></div><div><span class="v">${n(k.value)} ${k.unit}</span><span class="hint" style="margin:3px 0 0">${k.ge ? '要求 ≥' : '许用'} ${n(k.limit)} ${k.unit}</span></div><div class="bar ${k.pass ? 'ok' : 'no'}"><i style="width:${Math.min(100, u * 100)}%"></i></div></div>`; }).join('')
-    + (d ? `<h2>${sectionTitle()}</h2><table class="g"><tr><td>位置 x</td><td class="num">${n(d.x)} mm（${d.side === '-' ? '左' : '右'}侧）</td></tr><tr><td>直径</td><td class="num">φ${n(d.sec.d)}${d.sec.key ? '（键槽处）' : ''}</td></tr>${sectionReadings().map(([, label, v, unit]) => `<tr><td>${label}</td><td class="num">${n(v)} ${unit}</td></tr>`).join('')}</table>` : '')
-    + (res.sites ? `<h2>疲劳：各截面系数</h2><p class="hint">灰色为查表值；与你的教材不同时，直接填入即可覆盖。</p>${res.sites.map(s => `<div class="chk"><div><span>${esc(s.name)}<br><span class="hint">x = ${n(s.pt.x)} mm</span></span><span class="num" data-s="${s.id}">S = ${n(s.S)}</span></div><table class="g"><tr><th>kσ<th>kτ<th>εσ<th>ετ<th>β</tr><tr>${['ks', 'kt', 'es', 'et', 'beta'].map(k => ov(s, k)).join('')}</tr></table></div>`).join('')}` : '')
+  const ov = (s, k) => `<td><input type="number" step="any" min="0" aria-label="${k}" data-p="overrides.${s.id}.${k}" data-opt="1" placeholder="${n(s.auto[k])}" value="${val(model.overrides[s.id]?.[k])}"></td>`;
+  return `<div id="resultSummary">${resultSummary()}</div>`
+    + (res.sites ? `<h2>疲劳：各截面系数</h2><p class="hint">灰色为查表值；与你的教材不同时，直接填入即可覆盖。</p>${res.sites.map(s => `<div class="chk"><div><span>${esc(s.name)}<br><span class="hint">x = ${sectionPosition(s.pt)}</span></span><span class="num" data-s="${s.id}">S = ${showS(s.S)}</span></div><table class="g"><tr><th>kσ<th>kτ<th>εσ<th>ετ<th>β</tr><tr>${['ks', 'kt', 'es', 'et', 'beta'].map(k => ov(s, k)).join('')}</tr></table></div>`).join('')}` : '')
     + res.warnings.map(w => `<p class="hint">注意：${esc(w)}</p>`).join('');
 }
 function handRows() {
@@ -220,7 +226,17 @@ function panelEvents() {
     if (!t.dataset.p) return;
     let v = t.type === 'checkbox' ? t.checked : t.dataset.str ? t.value : t.tagName === 'SELECT' ? (t.dataset.num ? +t.value : t.value) : t.value === '' ? (t.dataset.opt ? undefined : null) : +t.value;
     if (t.dataset.p === 'approxW') v = v === 'true'; setPath(t.dataset.p, v); changed(!!t.dataset.re);
-    if (tab === 'res' && res.ok && res.sites) for (const s of res.sites) { const c = $(`[data-s="${s.id}"]`); if (c) c.textContent = 'S = ' + n(s.S); }
+    if (tab === 'res' && res.ok && res.sites) {
+      // 覆盖系数可能改变控制截面。保留正在编辑的输入框，实时同步结论、位置和查表值。
+      $('#resultSummary').innerHTML = resultSummary();
+      for (const s of res.sites) {
+        const c = $(`[data-s="${s.id}"]`);
+        if (!c) continue;
+        c.textContent = 'S = ' + showS(s.S);
+        c.closest('.chk').querySelector('.hint').textContent = 'x = ' + sectionPosition(s.pt);
+        for (const k of ['es', 'et']) $(`[data-p="overrides.${s.id}.${k}"]`).placeholder = n(s.auto[k]);
+      }
+    }
   });
   P.addEventListener('change', e => { if (tab === 'res' && e.target.dataset.p) panel(); });
   P.addEventListener('click', e => {
@@ -230,7 +246,7 @@ function panelEvents() {
     if (a === 'dup') { const o = { ...item(sel), id: newId() }; o.x = Math.min(length(model) - (o.len || 0), o.x + 20); o.name = o.name.replace(/ \d+$/, '') + ' ' + (all().filter(q => q.type === o.type).length + 1); (LOAD_DEFAULTS[o.type] ? model.loads : model.feats).push(o); sel = o.id; changed(); }
     if (a === 'addseg') { const s = model.shaft[model.shaft.length - 1]; if (!s.r) s.r = 2; model.shaft.push({ L: 50, d: Math.max(5, (s.d || 50) - 5), d0: s.d0 || 0, r: 0 }); changed(); }
     if (a === 'rmseg') { model.shaft.splice(i, 1); changed(); }
-    if (a === 'reveal') $('#rv').innerHTML = `<table class="g">${handRows().map(q => `<tr><td>${q.t}</td><td class="num">${n(q.v)} ${q.u}</td></tr>`).join('')}</table>`;
+    if (a === 'reveal') $('#rv').innerHTML = `<table class="g">${handRows().map(q => `<tr><td>${q.t}</td><td class="num">${q.k === 'fatigue' ? showS(q.v) : n(q.v)} ${q.u}</td></tr>`).join('')}</table>`;
   });
 }
 function panel() {
